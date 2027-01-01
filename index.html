@@ -7,7 +7,9 @@
 <title>DODO AI ROBOT</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -152,13 +154,6 @@ body {
   margin: 8px;
   font-size: 14px;
   color: #b8d9e8;
-  text-align: center;
-}
-
-#confidence {
-  color: #53eaff;
-  font-size: 13px;
-  margin: 3px;
 }
 
 .controls {
@@ -183,50 +178,18 @@ button:active {
   background: #087b9d;
 }
 
-#cameraBox {
-  position: fixed;
-  right: 10px;
-  bottom: 10px;
-  width: 150px;
-  height: 112px;
-  border: 2px solid #43dfff;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #000;
-  z-index: 999;
+#camera {
   display: none;
 }
 
-#camera {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-#cameraLabel {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  background: #001a2acc;
-  color: #53eaff;
-  font-size: 10px;
-  text-align: center;
-  padding: 3px;
-}
-
 @media (orientation: portrait) {
-  #title { margin-bottom: 8px; }
+  #title {
+    margin-bottom: 8px;
+  }
 
   #robot {
     width: 94vw;
     height: 42vh;
-  }
-
-  #cameraBox {
-    width: 110px;
-    height: 82px;
   }
 }
 </style>
@@ -247,7 +210,6 @@ button:active {
 
   <div id="message">DODO ĐANG TÌM KIẾM...</div>
   <div id="status">AI chưa khởi động</div>
-  <div id="confidence">SPIDERMAN MASK: --</div>
 
   <div class="controls">
     <button onclick="startAI()">START AI</button>
@@ -255,24 +217,19 @@ button:active {
     <button onclick="enableVoice()">ENABLE VOICE</button>
   </div>
 
-  <div id="cameraBox">
-    <video id="camera" autoplay playsinline muted></video>
-    <div id="cameraLabel">CAMERA LIVE</div>
-  </div>
+  <video id="camera" autoplay playsinline muted></video>
 
 </div>
 
-<!-- TensorFlow.js cố định phiên bản -->
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
-
-<!-- Teachable Machine -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
 <script>
 const MODEL_URL = "./model/";
 
-const DETECT_THRESHOLD = 0.85;
-const RESET_THRESHOLD = 0.55;
+// NGƯỠNG NHẬN DIỆN MỚI: 50%
+const DETECT_THRESHOLD = 0.50;
+const RESET_THRESHOLD = 0.40;
 const REQUIRED_FRAMES = 3;
 
 let model = null;
@@ -282,14 +239,12 @@ let voiceEnabled = false;
 let detected = false;
 let detectCount = 0;
 let lostCount = 0;
-let blinkTimer = null;
 
 const video = document.getElementById("camera");
-const cameraBox = document.getElementById("cameraBox");
 const robot = document.getElementById("robot");
 const message = document.getElementById("message");
 const statusText = document.getElementById("status");
-const confidenceText = document.getElementById("confidence");
+
 const pupils = document.querySelectorAll(".pupil");
 
 // Mắt đảo nhìn xung quanh
@@ -297,8 +252,13 @@ function moveEyes() {
   if (!running || detected) return;
 
   const directions = [
-    [-9, 0], [9, 0], [0, -7],
-    [0, 7], [0, 0], [-6, 4], [6, -4]
+    [-9, 0],
+    [9, 0],
+    [0, -7],
+    [0, 7],
+    [0, 0],
+    [-6, 4],
+    [6, -4]
   ];
 
   const d = directions[
@@ -311,7 +271,7 @@ function moveEyes() {
   });
 }
 
-// Chớp mắt
+// Chớp mắt ngẫu nhiên
 function blinkEyes() {
   if (!running) return;
 
@@ -321,10 +281,7 @@ function blinkEyes() {
     robot.classList.remove("blink");
   }, 150);
 
-  blinkTimer = setTimeout(
-    blinkEyes,
-    2200 + Math.random() * 2800
-  );
+  setTimeout(blinkEyes, 2200 + Math.random() * 2800);
 }
 
 // Khởi động AI
@@ -332,14 +289,6 @@ async function startAI() {
   if (running) return;
 
   try {
-    statusText.innerText = "Đang kiểm tra thư viện AI...";
-
-    if (!window.tf || !window.tmImage) {
-      throw new Error("Không tải được thư viện AI. Kiểm tra Internet.");
-    }
-
-    await tf.ready();
-
     statusText.innerText = "Đang tải mô hình AI...";
 
     if (!model) {
@@ -351,42 +300,22 @@ async function startAI() {
 
     statusText.innerText = "Đang mở camera...";
 
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-      throw new Error("Trình duyệt không hỗ trợ camera.");
-    }
-
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
       video: {
         facingMode: "user",
         width: { ideal: 640 },
         height: { ideal: 480 }
-      }
+      },
+      audio: false
     });
 
     video.srcObject = stream;
-    cameraBox.style.display = "block";
-
     await video.play();
 
-    await new Promise((resolve, reject) => {
-      if (video.readyState >= 2 && video.videoWidth > 0) {
-        resolve();
-        return;
-      }
-
-      video.onloadeddata = () => resolve();
-
-      setTimeout(() => {
-        if (video.videoWidth === 0) {
-          reject(new Error("Camera chưa gửi hình ảnh."));
-        }
-      }, 10000);
-    });
-
-    if (!video.videoWidth || !video.videoHeight) {
-      throw new Error("Không nhận được hình ảnh camera.");
+    if (video.readyState < 2) {
+      await new Promise(resolve => {
+        video.onloadeddata = resolve;
+      });
     }
 
     running = true;
@@ -395,17 +324,15 @@ async function startAI() {
     lostCount = 0;
 
     robot.classList.remove("detected", "talking", "blink");
-
     statusText.innerText = "DODO AI ĐANG HOẠT ĐỘNG";
     message.innerText = "DODO ĐANG TÌM KIẾM...";
-    confidenceText.innerText = "SPIDERMAN MASK: ĐANG QUÉT";
 
     blinkEyes();
     predictLoop();
 
   } catch (error) {
-    stopAI();
     statusText.innerText = "LỖI: " + error.message;
+    stopAI();
   }
 }
 
@@ -414,36 +341,19 @@ async function predictLoop() {
   if (!running) return;
 
   try {
-    if (video.readyState < 2 || video.videoWidth === 0) {
-      throw new Error("Camera chưa có hình ảnh.");
-    }
-
     const results = await model.predict(video);
 
     const mask = results.find(
       item => item.className === "SPIDERMAN_MASK"
     );
 
-    if (!mask) {
-      throw new Error("Không tìm thấy lớp SPIDERMAN_MASK trong model.");
-    }
+    const probability = mask ? Number(mask.probability) : 0;
 
-    const probability = Number(mask.probability);
-
-    // Kiểm tra giá trị xác suất
     if (!Number.isFinite(probability)) {
-      confidenceText.innerText = "SPIDERMAN MASK: DỮ LIỆU KHÔNG HỢP LỆ";
-
-      statusText.innerText =
-        "AI trả về xác suất không hợp lệ. Kiểm tra phiên bản model.";
-
-      console.error("AI results:", results);
-      setTimeout(predictLoop, 500);
+      statusText.innerText = "DỮ LIỆU AI KHÔNG HỢP LỆ";
+      if (running) setTimeout(predictLoop, 500);
       return;
     }
-
-    confidenceText.innerText =
-      "SPIDERMAN MASK: " + (probability * 100).toFixed(1) + "%";
 
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
@@ -468,19 +378,17 @@ async function predictLoop() {
     }
 
   } catch (error) {
-    console.error("AI ERROR:", error);
     statusText.innerText = "LỖI AI: " + error.message;
     stopAI();
-    statusText.innerText = "LỖI AI: " + error.message;
     return;
   }
 
   if (running) {
-    setTimeout(predictLoop, 150);
+    setTimeout(predictLoop, 100);
   }
 }
 
-// Phát hiện mặt nạ
+// Phát hiện Spider-Man Mask
 function onDetected() {
   detected = true;
 
@@ -501,7 +409,9 @@ function onDetected() {
 function onLost() {
   detected = false;
 
-  robot.classList.remove("detected", "talking");
+  robot.classList.remove("detected");
+  robot.classList.remove("talking");
+
   message.innerText = "DODO ĐANG TÌM KIẾM...";
 }
 
@@ -528,9 +438,17 @@ function speak(text) {
     utterance.voice = vietnameseVoice;
   }
 
-  utterance.onstart = () => robot.classList.add("talking");
-  utterance.onend = () => robot.classList.remove("talking");
-  utterance.onerror = () => robot.classList.remove("talking");
+  utterance.onstart = () => {
+    robot.classList.add("talking");
+  };
+
+  utterance.onend = () => {
+    robot.classList.remove("talking");
+  };
+
+  utterance.onerror = () => {
+    robot.classList.remove("talking");
+  };
 
   window.speechSynthesis.speak(utterance);
 }
@@ -552,8 +470,6 @@ function stopAI() {
   running = false;
   detected = false;
 
-  clearTimeout(blinkTimer);
-
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
     stream = null;
@@ -563,14 +479,11 @@ function stopAI() {
     window.speechSynthesis.cancel();
   }
 
-  video.pause();
   video.srcObject = null;
-  cameraBox.style.display = "none";
 
   robot.classList.remove("detected", "talking", "blink");
 
   message.innerText = "DODO ĐÃ NGỦ";
-  confidenceText.innerText = "SPIDERMAN MASK: --";
   statusText.innerText = "AI đã dừng";
 }
 
