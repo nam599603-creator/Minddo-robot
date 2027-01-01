@@ -292,6 +292,9 @@ button:active {
 <script>
 const MODEL_URL = "./model/";
 
+// Dia chi ESP32-S3 trong cung mang Wi-Fi
+const ESP32_URL = "http://192.168.1.177/detect";
+
 const DETECT_THRESHOLD = 0.60;
 const RESET_THRESHOLD = 0.50;
 const WAKE_THRESHOLD = 0.12;
@@ -496,9 +499,27 @@ async function predictLoop() {
   }
 }
 
+// Gui lenh den ESP32 khi AI nhan dien dung mat na
+async function sendToESP32() {
+  try {
+    const response = await fetch(ESP32_URL, {
+      method: "POST"
+    });
+
+    const result = await response.text();
+    console.log("ESP32 response:", result);
+  } catch (error) {
+    console.error("Khong the ket noi ESP32:", error);
+    statusText.innerText = "Đã nhận diện - không kết nối được ESP32";
+  }
+}
+
 // Phát hiện Spider-Man Mask
 function onDetected() {
   detected = true;
+
+  // Chi gui mot lenh khi da nhan dien thanh cong (>= 60% trong 3 frame)
+  sendToESP32();
 
   setFaceState("detected");
   confidenceText.classList.add("detected");
