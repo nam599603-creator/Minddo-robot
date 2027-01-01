@@ -150,6 +150,21 @@ body {
   color: #42ffb0;
 }
 
+/* HIỂN THỊ PHẦN TRĂM NHẬN DIỆN */
+#confidence {
+  margin-top: 10px;
+  font-size: clamp(20px, 4vw, 28px);
+  font-weight: bold;
+  color: #53eaff;
+  text-shadow: 0 0 12px #00bfff;
+  letter-spacing: 1px;
+}
+
+#confidence.detected {
+  color: #42ffb0;
+  text-shadow: 0 0 12px #00ff9d;
+}
+
 #status {
   margin: 8px;
   font-size: 14px;
@@ -209,6 +224,11 @@ button:active {
   </div>
 
   <div id="message">DODO ĐANG TÌM KIẾM...</div>
+
+  <div id="confidence">
+    SPIDERMAN MASK: 0%
+  </div>
+
   <div id="status">AI chưa khởi động</div>
 
   <div class="controls">
@@ -227,10 +247,7 @@ button:active {
 <script>
 const MODEL_URL = "./model/";
 
-//const DETECT_THRESHOLD = 0.85;
-//const RESET_THRESHOLD = 0.55;
-//const REQUIRED_FRAMES = 3;
-  const DETECT_THRESHOLD = 0.60;
+const DETECT_THRESHOLD = 0.60;
 const RESET_THRESHOLD = 0.50;
 const REQUIRED_FRAMES = 3;
 
@@ -246,6 +263,7 @@ const video = document.getElementById("camera");
 const robot = document.getElementById("robot");
 const message = document.getElementById("message");
 const statusText = document.getElementById("status");
+const confidenceText = document.getElementById("confidence");
 
 const pupils = document.querySelectorAll(".pupil");
 
@@ -292,6 +310,9 @@ async function startAI() {
 
   try {
     statusText.innerText = "Đang tải mô hình AI...";
+
+    confidenceText.innerText = "SPIDERMAN MASK: 0%";
+    confidenceText.classList.remove("detected");
 
     if (!model) {
       model = await tmImage.load(
@@ -352,6 +373,14 @@ async function predictLoop() {
 
     const probability = mask ? mask.probability : 0;
 
+    // Cập nhật phần trăm lên màn hình
+    const percent = Number.isFinite(probability)
+      ? Math.round(probability * 100)
+      : 0;
+
+    confidenceText.innerText =
+      "SPIDERMAN MASK: " + percent + "%";
+
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
       lostCount = 0;
@@ -390,6 +419,8 @@ function onDetected() {
   detected = true;
 
   robot.classList.add("detected");
+  confidenceText.classList.add("detected");
+
   message.innerText = "XIN CHÀO! BẠN CÓ Ở ĐÓ KHÔNG?";
 
   pupils.forEach(p => {
@@ -408,6 +439,7 @@ function onLost() {
 
   robot.classList.remove("detected");
   robot.classList.remove("talking");
+  confidenceText.classList.remove("detected");
 
   message.innerText = "DODO ĐANG TÌM KIẾM...";
 }
@@ -479,6 +511,9 @@ function stopAI() {
   video.srcObject = null;
 
   robot.classList.remove("detected", "talking", "blink");
+  confidenceText.classList.remove("detected");
+
+  confidenceText.innerText = "SPIDERMAN MASK: 0%";
 
   message.innerText = "DODO ĐÃ NGỦ";
   statusText.innerText = "AI đã dừng";
