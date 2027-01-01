@@ -227,9 +227,8 @@ button:active {
 <script>
 const MODEL_URL = "./model/";
 
-// NGƯỠNG NHẬN DIỆN MỚI: 50%
-const DETECT_THRESHOLD = 0.50;
-const RESET_THRESHOLD = 0.40;
+const DETECT_THRESHOLD = 0.85;
+const RESET_THRESHOLD = 0.55;
 const REQUIRED_FRAMES = 3;
 
 let model = null;
@@ -324,6 +323,7 @@ async function startAI() {
     lostCount = 0;
 
     robot.classList.remove("detected", "talking", "blink");
+
     statusText.innerText = "DODO AI ĐANG HOẠT ĐỘNG";
     message.innerText = "DODO ĐANG TÌM KIẾM...";
 
@@ -347,13 +347,7 @@ async function predictLoop() {
       item => item.className === "SPIDERMAN_MASK"
     );
 
-    const probability = mask ? Number(mask.probability) : 0;
-
-    if (!Number.isFinite(probability)) {
-      statusText.innerText = "DỮ LIỆU AI KHÔNG HỢP LỆ";
-      if (running) setTimeout(predictLoop, 500);
-      return;
-    }
+    const probability = mask ? mask.probability : 0;
 
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
