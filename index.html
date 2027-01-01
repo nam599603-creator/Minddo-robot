@@ -7,9 +7,7 @@
 <title>DODO AI ROBOT</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -154,6 +152,13 @@ body {
   margin: 8px;
   font-size: 14px;
   color: #b8d9e8;
+  text-align: center;
+}
+
+#confidence {
+  color: #53eaff;
+  font-size: 13px;
+  margin: 3px;
 }
 
 .controls {
@@ -178,18 +183,49 @@ button:active {
   background: #087b9d;
 }
 
-#camera {
+/* Camera preview */
+#cameraBox {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  width: 150px;
+  height: 112px;
+  border: 2px solid #43dfff;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  z-index: 999;
   display: none;
 }
 
-@media (orientation: portrait) {
-  #title {
-    margin-bottom: 8px;
-  }
+#camera {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
+#cameraLabel {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: #001a2acc;
+  color: #53eaff;
+  font-size: 10px;
+  text-align: center;
+  padding: 3px;
+}
+
+@media (orientation: portrait) {
+  #title { margin-bottom: 8px; }
   #robot {
     width: 94vw;
     height: 42vh;
+  }
+  #cameraBox {
+    width: 110px;
+    height: 82px;
   }
 }
 </style>
@@ -210,6 +246,7 @@ button:active {
 
   <div id="message">DODO ĐANG TÌM KIẾM...</div>
   <div id="status">AI chưa khởi động</div>
+  <div id="confidence">SPIDERMAN MASK: --</div>
 
   <div class="controls">
     <button onclick="startAI()">START AI</button>
@@ -217,7 +254,10 @@ button:active {
     <button onclick="enableVoice()">ENABLE VOICE</button>
   </div>
 
-  <video id="camera" autoplay playsinline muted></video>
+  <div id="cameraBox">
+    <video id="camera" autoplay playsinline muted></video>
+    <div id="cameraLabel">CAMERA LIVE</div>
+  </div>
 
 </div>
 
@@ -238,31 +278,26 @@ let voiceEnabled = false;
 let detected = false;
 let detectCount = 0;
 let lostCount = 0;
+let blinkTimer = null;
+let predictBusy = false;
 
 const video = document.getElementById("camera");
+const cameraBox = document.getElementById("cameraBox");
 const robot = document.getElementById("robot");
 const message = document.getElementById("message");
 const statusText = document.getElementById("status");
-
+const confidenceText = document.getElementById("confidence");
 const pupils = document.querySelectorAll(".pupil");
 
-// Mắt đảo nhìn xung quanh
 function moveEyes() {
   if (!running || detected) return;
 
   const directions = [
-    [-9, 0],
-    [9, 0],
-    [0, -7],
-    [0, 7],
-    [0, 0],
-    [-6, 4],
-    [6, -4]
+    [-9, 0], [9, 0], [0, -7],
+    [0, 7], [0, 0], [-6, 4], [6, -4]
   ];
 
-  const d = directions[
-    Math.floor(Math.random() * directions.length)
-  ];
+  const d = directions[Math.floor(Math.random() * directions.length)];
 
   pupils.forEach(p => {
     p.style.setProperty("--gx", d[0] + "px");
@@ -270,7 +305,6 @@ function moveEyes() {
   });
 }
 
-// Chớp mắt ngẫu nhiên
 function blinkEyes() {
   if (!running) return;
 
@@ -280,15 +314,26 @@ function blinkEyes() {
     robot.classList.remove("blink");
   }, 150);
 
-  setTimeout(blinkEyes, 2200 + Math.random() * 2800);
+  blinkTimer = setTimeout(
+    blinkEyes,
+    2200 + Math.random() * 2800
+  );
 }
 
-// Khởi động AI
 async function startAI() {
   if (running) return;
 
   try {
+    statusText.innerText = "Đang kiểm tra AI...";
+    confidenceText.innerText = "SPIDERMAN MASK: --";
+
+    if (!window.tmImage || !window.tf) {
+      throw new Error("Không tải được thư viện AI. Kiểm tra Internet.");
+    }
+
     statusText.innerText = "Đang tải mô hình AI...";
+
+    await tf.ready();
 
     if (!model) {
       model = await tmImage.load(
@@ -299,22 +344,42 @@ async function startAI() {
 
     statusText.innerText = "Đang mở camera...";
 
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Trình duyệt không hỗ trợ camera.");
+    }
+
     stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
       video: {
         facingMode: "user",
         width: { ideal: 640 },
         height: { ideal: 480 }
-      },
-      audio: false
+      }
     });
 
     video.srcObject = stream;
+    cameraBox.style.display = "block";
+
+    await new Promise((resolve, reject) => {
+      if (video.readyState >= 2) {
+        resolve();
+        return;
+      }
+
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("Không đọc được hình ảnh camera."));
+
+      setTimeout(() => {
+        if (video.readyState < 2) {
+          reject(new Error("Camera không gửi được hình ảnh."));
+        }
+      }, 10000);
+    });
+
     await video.play();
 
-    if (video.readyState < 2) {
-      await new Promise(resolve => {
-        video.onloadeddata = resolve;
-      });
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      throw new Error("Camera chưa có hình ảnh.");
     }
 
     running = true;
@@ -333,14 +398,20 @@ async function startAI() {
   } catch (error) {
     statusText.innerText = "LỖI: " + error.message;
     stopAI();
+    statusText.innerText = "LỖI: " + error.message;
   }
 }
 
-// Vòng lặp nhận diện
 async function predictLoop() {
-  if (!running) return;
+  if (!running || predictBusy) return;
+
+  predictBusy = true;
 
   try {
+    if (video.readyState < 2 || video.videoWidth === 0) {
+      throw new Error("Chưa nhận được hình ảnh từ camera.");
+    }
+
     const results = await model.predict(video);
 
     const mask = results.find(
@@ -348,6 +419,9 @@ async function predictLoop() {
     );
 
     const probability = mask ? mask.probability : 0;
+
+    confidenceText.innerText =
+      "SPIDERMAN MASK: " + (probability * 100).toFixed(1) + "%";
 
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
@@ -372,9 +446,14 @@ async function predictLoop() {
     }
 
   } catch (error) {
+    running = false;
     statusText.innerText = "LỖI AI: " + error.message;
     stopAI();
+    statusText.innerText = "LỖI AI: " + error.message;
     return;
+
+  } finally {
+    predictBusy = false;
   }
 
   if (running) {
@@ -382,7 +461,6 @@ async function predictLoop() {
   }
 }
 
-// Phát hiện Spider-Man Mask
 function onDetected() {
   detected = true;
 
@@ -399,17 +477,13 @@ function onDetected() {
   }
 }
 
-// Mất dấu mặt nạ
 function onLost() {
   detected = false;
 
-  robot.classList.remove("detected");
-  robot.classList.remove("talking");
-
+  robot.classList.remove("detected", "talking");
   message.innerText = "DODO ĐANG TÌM KIẾM...";
 }
 
-// Phát giọng nói
 function speak(text) {
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
@@ -423,7 +497,6 @@ function speak(text) {
   utterance.volume = 1;
 
   const voices = window.speechSynthesis.getVoices();
-
   const vietnameseVoice = voices.find(v =>
     v.lang.toLowerCase().startsWith("vi")
   );
@@ -432,22 +505,13 @@ function speak(text) {
     utterance.voice = vietnameseVoice;
   }
 
-  utterance.onstart = () => {
-    robot.classList.add("talking");
-  };
-
-  utterance.onend = () => {
-    robot.classList.remove("talking");
-  };
-
-  utterance.onerror = () => {
-    robot.classList.remove("talking");
-  };
+  utterance.onstart = () => robot.classList.add("talking");
+  utterance.onend = () => robot.classList.remove("talking");
+  utterance.onerror = () => robot.classList.remove("talking");
 
   window.speechSynthesis.speak(utterance);
 }
 
-// Bật âm thanh
 function enableVoice() {
   voiceEnabled = true;
 
@@ -459,10 +523,12 @@ function enableVoice() {
   }
 }
 
-// Dừng AI
 function stopAI() {
   running = false;
   detected = false;
+  predictBusy = false;
+
+  clearTimeout(blinkTimer);
 
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
@@ -473,17 +539,18 @@ function stopAI() {
     window.speechSynthesis.cancel();
   }
 
+  video.pause();
   video.srcObject = null;
+  cameraBox.style.display = "none";
 
   robot.classList.remove("detected", "talking", "blink");
 
   message.innerText = "DODO ĐÃ NGỦ";
+  confidenceText.innerText = "SPIDERMAN MASK: --";
   statusText.innerText = "AI đã dừng";
 }
 
-// Điều khiển mắt
 setInterval(moveEyes, 1100);
-
 </script>
 </body>
 </html>
