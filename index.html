@@ -141,6 +141,47 @@ body {
   to { transform: scaleY(1.15); }
 }
 
+/* DODO ngủ dễ thương */
+#sleepIcon {
+  position: absolute;
+  top: 18px;
+  right: 28px;
+  color: #a9dfff;
+  font-size: 27px;
+  font-weight: bold;
+  opacity: 0;
+  transform: translateY(8px) rotate(8deg);
+  transition: .3s;
+  text-shadow: 0 0 12px #72cfff;
+  pointer-events: none;
+}
+#sleepIcon span { font-size: 20px; vertical-align: 9px; }
+#sleepIcon small { font-size: 14px; vertical-align: 18px; }
+#robot.sleeping #sleepIcon {
+  opacity: 1;
+  transform: translateY(0) rotate(8deg);
+  animation: snooze 1.8s ease-in-out infinite;
+}
+#robot.sleeping .eye {
+  transform: scaleY(.16);
+}
+#robot.sleeping .pupil { opacity: 0; }
+#robot.sleeping #mouth {
+  width: 48px;
+  height: 13px;
+  border: 4px solid #8eeaff;
+  border-top: 0;
+  border-radius: 0 0 30px 30px;
+}
+#robot.awake .eye { transform: scaleY(1); }
+#robot.awake .pupil { opacity: 1; }
+#robot.awake #sleepIcon,
+#robot.detected #sleepIcon { opacity: 0; }
+@keyframes snooze {
+  0%, 100% { transform: translateY(0) rotate(8deg); }
+  50% { transform: translateY(-7px) rotate(8deg); }
+}
+
 #message {
   margin-top: 16px;
   color: #8eeaff;
@@ -224,6 +265,7 @@ button:active {
       <div class="eye"><div class="pupil"></div></div>
     </div>
     <div id="mouth"></div>
+    <div id="sleepIcon">Z<span>z</span><small>z</small></div>
   </div>
 
   <div id="message">DODO ĐANG TÌM KIẾM...</div>
@@ -252,6 +294,7 @@ const MODEL_URL = "./model/";
 
 const DETECT_THRESHOLD = 0.60;
 const RESET_THRESHOLD = 0.50;
+const WAKE_THRESHOLD = 0.12;
 const REQUIRED_FRAMES = 3;
 
 let model = null;
@@ -261,6 +304,8 @@ let voiceEnabled = false;
 let detected = false;
 let detectCount = 0;
 let lostCount = 0;
+let sleepCount = 0;
+let conversationTimer = null;
 
 const video = document.getElementById("camera");
 const robot = document.getElementById("robot");
@@ -269,6 +314,22 @@ const statusText = document.getElementById("status");
 const confidenceText = document.getElementById("confidence");
 
 const pupils = document.querySelectorAll(".pupil");
+
+// Chuyển trạng thái khuôn mặt DODO
+function setFaceState(state) {
+  robot.classList.remove("sleeping", "awake", "detected", "talking");
+  if (state) robot.classList.add(state);
+}
+
+function putDodoToSleep() {
+  if (conversationTimer) {
+    clearTimeout(conversationTimer);
+    conversationTimer = null;
+  }
+  robot.classList.remove("awake", "detected", "talking");
+  robot.classList.add("sleeping");
+  message.innerText = "DODO ĐANG NGỦ... Zzz";
+}
 
 // Mắt đảo nhìn xung quanh
 function moveEyes() {
@@ -349,10 +410,12 @@ async function startAI() {
     detectCount = 0;
     lostCount = 0;
 
-    robot.classList.remove("detected", "talking", "blink");
+    robot.classList.remove("detected", "talking", "blink", "awake");
+    robot.classList.add("sleeping");
+    sleepCount = 0;
 
     statusText.innerText = "DODO AI ĐANG HOẠT ĐỘNG";
-    message.innerText = "DODO ĐANG TÌM KIẾM...";
+    message.innerText = "DODO ĐANG NGỦ... Zzz";
 
     blinkEyes();
     predictLoop();
@@ -383,6 +446,22 @@ async function predictLoop() {
 
     confidenceText.innerText =
       "SPIDERMAN MASK: " + percent + "%";
+
+    // Có dấu hiệu bạn đang đi tới: DODO tỉnh dậy, mở mắt theo dõi
+    if (!detected && probability >= WAKE_THRESHOLD) {
+      sleepCount = 0;
+      if (!robot.classList.contains("awake")) {
+        setFaceState("awake");
+        message.innerText = "DODO ĐANG TỈNH DẬY...";
+      }
+    } else if (!detected && probability < 0.08) {
+      sleepCount++;
+      if (sleepCount >= 5 && !robot.classList.contains("sleeping")) {
+        putDodoToSleep();
+      }
+    } else if (probability >= 0.08) {
+      sleepCount = 0;
+    }
 
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
@@ -421,10 +500,10 @@ async function predictLoop() {
 function onDetected() {
   detected = true;
 
-  robot.classList.add("detected");
+  setFaceState("detected");
   confidenceText.classList.add("detected");
 
-  message.innerText = "XIN CHÀO! BẠN CÓ Ở ĐÓ KHÔNG?";
+  message.innerText = "DODO ĐANG NÓI CHUYỆN VỚI BẠN!";
 
   pupils.forEach(p => {
     p.style.setProperty("--gx", "0px");
@@ -432,19 +511,18 @@ function onDetected() {
   });
 
   if (voiceEnabled) {
-    speak("Bạn có cần chìa khóa không?");
+    speak("Do you need a key?");
+  } else {
+    // Không bật giọng nói thì vẫn thể hiện đang trò chuyện một chút
+    conversationTimer = setTimeout(putDodoToSleep, 2500);
   }
 }
 
 // Mất dấu mặt nạ
 function onLost() {
   detected = false;
-
-  robot.classList.remove("detected");
-  robot.classList.remove("talking");
   confidenceText.classList.remove("detected");
-
-  message.innerText = "DODO ĐANG TÌM KIẾM...";
+  putDodoToSleep();
 }
 
 // Phát giọng nói
@@ -455,19 +533,21 @@ function speak(text) {
 
   const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.lang = "vi-VN";
+  utterance.lang = "en-US";
   utterance.rate = 0.95;
   utterance.pitch = 1.15;
   utterance.volume = 1;
 
   const voices = window.speechSynthesis.getVoices();
 
-  const vietnameseVoice = voices.find(v =>
-    v.lang.toLowerCase().startsWith("vi")
+  const englishVoice = voices.find(v =>
+    v.lang.toLowerCase().startsWith("en-US")
+  ) || voices.find(v =>
+    v.lang.toLowerCase().startsWith("en")
   );
 
-  if (vietnameseVoice) {
-    utterance.voice = vietnameseVoice;
+  if (englishVoice) {
+    utterance.voice = englishVoice;
   }
 
   utterance.onstart = () => {
@@ -475,11 +555,11 @@ function speak(text) {
   };
 
   utterance.onend = () => {
-    robot.classList.remove("talking");
+    if (detected) putDodoToSleep();
   };
 
   utterance.onerror = () => {
-    robot.classList.remove("talking");
+    if (detected) putDodoToSleep();
   };
 
   window.speechSynthesis.speak(utterance);
@@ -491,7 +571,7 @@ function enableVoice() {
 
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
-    speak("Âm thanh đã bật");
+    speak("Voice activated");
   } else {
     statusText.innerText = "Trình duyệt không hỗ trợ giọng nói";
   }
@@ -501,6 +581,10 @@ function enableVoice() {
 function stopAI() {
   running = false;
   detected = false;
+  if (conversationTimer) {
+    clearTimeout(conversationTimer);
+    conversationTimer = null;
+  }
 
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
@@ -513,12 +597,13 @@ function stopAI() {
 
   video.srcObject = null;
 
-  robot.classList.remove("detected", "talking", "blink");
+  robot.classList.remove("detected", "talking", "blink", "awake");
+  robot.classList.add("sleeping");
   confidenceText.classList.remove("detected");
 
   confidenceText.innerText = "SPIDERMAN MASK: 0%";
 
-  message.innerText = "DODO ĐÃ NGỦ";
+  message.innerText = "DODO ĐANG NGỦ... Zzz";
   statusText.innerText = "AI đã dừng";
 }
 
