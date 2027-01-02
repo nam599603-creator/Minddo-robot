@@ -259,7 +259,7 @@ button:disabled { opacity: .5; }
 
   <div id="message"></div>
   <div id="confidence"></div>
-  <div id="status">CONNECTING TO FIREBASE...</div>
+  <div id="status"></div>
 
   <div class="controls">
     <button id="startButton" onclick="startAI()">START AI</button>
@@ -338,14 +338,15 @@ const pupils = document.querySelectorAll(".pupil");
 
 async function connectFirebase() {
   try {
-    statusText.innerText = "CONNECTING TO FIREBASE...";
+    // Không hiển thị thông báo khi kết nối thành công.
+    statusText.innerText = "";
 
     if (!auth.currentUser) {
       await auth.signInAnonymously();
     }
 
     firebaseReady = true;
-    statusText.innerText = "FIREBASE CONNECTED";
+    statusText.innerText = "";
 
     console.log("Firebase Anonymous login OK");
 
@@ -504,9 +505,8 @@ async function startAI() {
     confidenceText.innerText = "";
     message.innerText = "";
 
-    statusText.innerText = firebaseReady
-      ? "DODO AI IS ONLINE"
-      : "AI ONLINE - WAITING FOR FIREBASE";
+    // Xóa trạng thái ONLINE khi AI hoạt động bình thường.
+    statusText.innerText = "";
 
     blinkEyes();
     predictLoop();
@@ -767,7 +767,7 @@ function stopAI() {
 
   confidenceText.innerText = "";
   message.innerText = "";
-  statusText.innerText = "AI STOPPED";
+  statusText.innerText = "";
 }
 
 // ================= EYE CONTROL =================
