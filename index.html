@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -235,6 +234,10 @@ button {
 
 button:active { background: #087b9d; }
 
+button:disabled {
+  opacity: .5;
+}
+
 #camera { display: none; }
 
 @media (orientation: portrait) {
@@ -268,7 +271,7 @@ button:active { background: #087b9d; }
   <div id="status">CONNECTING TO FIREBASE...</div>
 
   <div class="controls">
-    <button onclick="startAI()">START AI</button>
+    <button id="startButton" onclick="startAI()">START AI</button>
     <button onclick="stopAI()">STOP</button>
     <button onclick="enableVoice()">ENABLE VOICE</button>
   </div>
@@ -320,6 +323,7 @@ const RESET_FRAMES = 5;
 let model = null;
 let stream = null;
 let running = false;
+let starting = false;
 let voiceEnabled = false;
 
 let detected = false;
@@ -335,6 +339,7 @@ const robot = document.getElementById("robot");
 const message = document.getElementById("message");
 const statusText = document.getElementById("status");
 const confidenceText = document.getElementById("confidence");
+const startButton = document.getElementById("startButton");
 
 const pupils = document.querySelectorAll(".pupil");
 
@@ -459,22 +464,23 @@ function blinkEyes() {
 // ================= START AI =================
 
 async function startAI() {
-  if (running) return;
+
+  if (running || starting) return;
+
+  starting = true;
+  startButton.disabled = true;
 
   try {
-    statusText.innerText = "LOADING AI MODEL...";
 
-    confidenceText.innerText = "SPIDERMAN MASK: 0%";
-    confidenceText.classList.remove("detected");
+    // STEP 1: OPEN CAMERA IMMEDIATELY
+    statusText.innerText = "OPENING CAMERA...";
 
-    if (!model) {
-      model = await tmImage.load(
-        MODEL_URL + "model.json",
-        MODEL_URL + "metadata.json"
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      throw new Error(
+        "Camera unavailable. Open this app using HTTPS Safari."
       );
     }
-
-    statusText.innerText = "STARTING CAMERA...";
 
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -486,14 +492,23 @@ async function startAI() {
     });
 
     video.srcObject = stream;
+
+    video.muted = true;
+    video.playsInline = true;
+
     await video.play();
 
-    if (video.readyState < 2) {
-      await new Promise(resolve => {
-        video.onloadeddata = resolve;
-      });
+    // STEP 2: LOAD AI MODEL AUTOMATICALLY
+    statusText.innerText = "LOADING AI MODEL...";
+
+    if (!model) {
+      model = await tmImage.load(
+        MODEL_URL + "model.json",
+        MODEL_URL + "metadata.json"
+      );
     }
 
+    // STEP 3: START RECOGNITION
     running = true;
     detected = false;
     detectionLocked = false;
@@ -513,6 +528,9 @@ async function startAI() {
 
     robot.classList.add("sleeping");
 
+    confidenceText.innerText = "SPIDERMAN MASK: 0%";
+    confidenceText.classList.remove("detected");
+
     statusText.innerText = firebaseReady
       ? "DODO AI IS ONLINE"
       : "AI ONLINE - WAITING FOR FIREBASE";
@@ -522,18 +540,40 @@ async function startAI() {
     blinkEyes();
     predictLoop();
 
+    console.log("DODO AI STARTED");
+
   } catch (error) {
-    statusText.innerText = "AI ERROR: " + error.message;
-    stopAI();
+
+    console.error("START AI ERROR:", error);
+
+    running = false;
+
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+
+    video.srcObject = null;
+
+    statusText.innerText = "START ERROR: " + error.message;
+
+    message.innerText = "CAMERA OR AI START FAILED";
+
+  } finally {
+
+    starting = false;
+    startButton.disabled = false;
   }
 }
 
 // ================= PREDICTION LOOP =================
 
 async function predictLoop() {
+
   if (!running) return;
 
   try {
+
     const results = await model.predict(video);
 
     const mask = results.find(
@@ -549,12 +589,14 @@ async function predictLoop() {
     confidenceText.innerText =
       "SPIDERMAN MASK: " + percent + "%";
 
-    // Wait until the mask is removed before detecting again
     if (detectionLocked) {
+
       if (probability < RESET_THRESHOLD) {
+
         lostCount++;
 
         if (lostCount >= RESET_FRAMES) {
+
           detectionLocked = false;
           lostCount = 0;
           detectCount = 0;
@@ -562,55 +604,75 @@ async function predictLoop() {
 
           console.log("MASK RESET - READY FOR NEXT DETECTION");
         }
+
       } else {
+
         lostCount = 0;
       }
 
     } else {
 
-      // Wake DODO when an object is detected
       if (!detected && probability >= WAKE_THRESHOLD) {
+
         sleepCount = 0;
 
         if (!robot.classList.contains("awake")) {
+
           setFaceState("awake");
           message.innerText = "DODO IS WAKING UP...";
         }
 
       } else if (!detected && probability < 0.08) {
+
         sleepCount++;
 
         if (
           sleepCount >= 5 &&
           !robot.classList.contains("sleeping")
         ) {
+
           putDodoToSleep();
         }
 
       } else if (probability >= 0.08) {
+
         sleepCount = 0;
       }
 
-      // Check for successful mask recognition
       if (probability >= DETECT_THRESHOLD) {
+
         detectCount++;
 
         if (
           !detected &&
           detectCount >= REQUIRED_FRAMES
         ) {
+
           onDetected();
         }
 
       } else {
+
         detectCount = 0;
       }
     }
 
   } catch (error) {
-    statusText.innerText = "AI ERROR: " + error.message;
+
     console.error("AI prediction error:", error);
-    stopAI();
+
+    running = false;
+
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+
+    video.srcObject = null;
+
+    statusText.innerText = "AI ERROR: " + error.message;
+    startButton.disabled = false;
+
     return;
   }
 
@@ -622,6 +684,7 @@ async function predictLoop() {
 // ================= DETECTED =================
 
 function onDetected() {
+
   if (detectionLocked) return;
 
   detected = true;
@@ -631,7 +694,6 @@ function onDetected() {
   lostCount = 0;
   sleepCount = 0;
 
-  // Send Firebase command only once
   sendToFirebase();
 
   setFaceState("detected");
@@ -644,12 +706,12 @@ function onDetected() {
     p.style.setProperty("--gy", "0px");
   });
 
-  // Return to sleep after 5 seconds
   if (conversationTimer) {
     clearTimeout(conversationTimer);
   }
 
   conversationTimer = setTimeout(() => {
+
     detected = false;
 
     confidenceText.classList.remove("detected");
@@ -668,14 +730,13 @@ function onDetected() {
 // ================= LOST =================
 
 function onLost() {
-  // Do not return to sleep immediately.
-  // The 5-second timer controls the sleep transition.
   lostCount = 0;
 }
 
 // ================= VOICE =================
 
 function speak(text) {
+
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
   window.speechSynthesis.cancel();
@@ -719,12 +780,16 @@ function speak(text) {
 // ================= ENABLE VOICE =================
 
 function enableVoice() {
+
   voiceEnabled = true;
 
   if ("speechSynthesis" in window) {
+
     window.speechSynthesis.cancel();
     speak("Voice activated");
+
   } else {
+
     statusText.innerText = "VOICE NOT SUPPORTED";
   }
 }
@@ -732,9 +797,13 @@ function enableVoice() {
 // ================= STOP AI =================
 
 function stopAI() {
+
   running = false;
+  starting = false;
   detected = false;
   detectionLocked = false;
+
+  startButton.disabled = false;
 
   detectCount = 0;
   lostCount = 0;
@@ -746,6 +815,7 @@ function stopAI() {
   }
 
   if (stream) {
+
     stream.getTracks().forEach(track => track.stop());
     stream = null;
   }
@@ -772,8 +842,6 @@ function stopAI() {
 // ================= EYE CONTROL =================
 
 setInterval(moveEyes, 1100);
-
-// ================= INITIALIZE =================
 
 </script>
 </body>
