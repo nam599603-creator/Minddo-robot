@@ -277,9 +277,11 @@ button:active { background: #087b9d; }
 
 </div>
 
+<!-- TensorFlow va Teachable Machine -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
+<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -315,12 +317,18 @@ const WAKE_THRESHOLD = 0.12;
 const REQUIRED_FRAMES = 3;
 
 const SLEEP_DELAY = 5000;
+const RESET_FRAMES = 5;
 
 let model = null;
 let stream = null;
 let running = false;
 let voiceEnabled = false;
+
+// detected: đang trong thời gian biểu cảm sau nhận diện
 let detected = false;
+
+// detectionLocked: đã kích hoạt một lần, chờ mặt nạ rời camera
+let detectionLocked = false;
 
 let detectCount = 0;
 let lostCount = 0;
@@ -419,7 +427,7 @@ function putDodoToSleep() {
 // ================= EYES =================
 
 function moveEyes() {
-  if (!running || detected) return;
+  if (!running || detected || detectionLocked) return;
 
   const directions = [
     [-9, 0],
@@ -493,6 +501,8 @@ async function startAI() {
 
     running = true;
     detected = false;
+    detectionLocked = false;
+
     detectCount = 0;
     lostCount = 0;
     sleepCount = 0;
@@ -544,55 +554,66 @@ async function predictLoop() {
     confidenceText.innerText =
       "SPIDERMAN MASK: " + percent + "%";
 
-    // DODO tỉnh dậy khi thấy dấu hiệu đối tượng
-    if (!detected && probability >= WAKE_THRESHOLD) {
-      sleepCount = 0;
-
-      if (!robot.classList.contains("awake")) {
-        setFaceState("awake");
-        message.innerText = "DODO ĐANG TỈNH DẬY...";
-      }
-
-    } else if (!detected && probability < 0.08) {
-      sleepCount++;
-
-      if (
-        sleepCount >= 5 &&
-        !robot.classList.contains("sleeping")
-      ) {
-        putDodoToSleep();
-      }
-
-    } else if (probability >= 0.08) {
-      sleepCount = 0;
-    }
-
-    // Nhận diện thành công
-    if (probability >= DETECT_THRESHOLD) {
-      detectCount++;
-      lostCount = 0;
-
-      if (!detected && detectCount >= REQUIRED_FRAMES) {
-        onDetected();
-      }
-
-    } else {
-      detectCount = 0;
-
+    // Nếu đã nhận diện, chờ mặt nạ rời khỏi camera
+    if (detectionLocked) {
       if (probability < RESET_THRESHOLD) {
         lostCount++;
 
-        if (detected && lostCount >= 5) {
-          onLost();
+        if (lostCount >= RESET_FRAMES) {
+          detectionLocked = false;
+          lostCount = 0;
+          detectCount = 0;
+          sleepCount = 0;
+
+          console.log("MASK RESET - READY FOR NEXT DETECTION");
+        }
+      } else {
+        lostCount = 0;
+      }
+
+    } else {
+      // DODO tỉnh dậy khi thấy dấu hiệu đối tượng
+      if (!detected && probability >= WAKE_THRESHOLD) {
+        sleepCount = 0;
+
+        if (!robot.classList.contains("awake")) {
+          setFaceState("awake");
+          message.innerText = "DODO ĐANG TỈNH DẬY...";
+        }
+
+      } else if (!detected && probability < 0.08) {
+        sleepCount++;
+
+        if (
+          sleepCount >= 5 &&
+          !robot.classList.contains("sleeping")
+        ) {
+          putDodoToSleep();
+        }
+
+      } else if (probability >= 0.08) {
+        sleepCount = 0;
+      }
+
+      // Kiểm tra nhận diện thành công
+      if (probability >= DETECT_THRESHOLD) {
+        detectCount++;
+
+        if (
+          !detected &&
+          detectCount >= REQUIRED_FRAMES
+        ) {
+          onDetected();
         }
 
       } else {
-        lostCount = 0;
+        detectCount = 0;
       }
     }
 
   } catch (error) {
     statusText.innerText = "LỖI AI: " + error.message;
+    console.error("AI prediction error:", error);
     stopAI();
     return;
   }
@@ -605,9 +626,16 @@ async function predictLoop() {
 // ================= DETECTED =================
 
 function onDetected() {
-  detected = true;
+  if (detectionLocked) return;
 
-  // Gửi lệnh Firebase một lần khi nhận diện thành công
+  detected = true;
+  detectionLocked = true;
+
+  detectCount = 0;
+  lostCount = 0;
+  sleepCount = 0;
+
+  // Gửi lệnh Firebase một lần duy nhất
   sendToFirebase();
 
   setFaceState("detected");
@@ -620,16 +648,20 @@ function onDetected() {
     p.style.setProperty("--gy", "0px");
   });
 
-  // Giữ biểu cảm ít nhất 5 giây
+  // Hẹn giờ ngủ sau 5 giây
   if (conversationTimer) {
     clearTimeout(conversationTimer);
   }
 
   conversationTimer = setTimeout(() => {
-    if (detected) {
-      detected = false;
-      putDodoToSleep();
-    }
+    detected = false;
+
+    confidenceText.classList.remove("detected");
+
+    putDodoToSleep();
+
+    console.log("DODO RETURNED TO SLEEP AFTER 5 SECONDS");
+
   }, SLEEP_DELAY);
 
   if (voiceEnabled) {
@@ -640,8 +672,8 @@ function onDetected() {
 // ================= LOST =================
 
 function onLost() {
-  // Không ngủ ngay khi mất mặt nạ.
-  // Chờ hết bộ đếm 5 giây sau nhận diện thành công.
+  // Không đưa DODO về ngủ ngay khi mất mặt nạ.
+  // Bộ đếm 5 giây sẽ xử lý việc trở về trạng thái ngủ.
   lostCount = 0;
 }
 
@@ -678,6 +710,7 @@ function speak(text) {
   };
 
   utterance.onend = () => {
+    // Chỉ dừng hiệu ứng nói, KHÔNG cho robot ngủ.
     robot.classList.remove("talking");
   };
 
@@ -707,6 +740,11 @@ function enableVoice() {
 function stopAI() {
   running = false;
   detected = false;
+  detectionLocked = false;
+
+  detectCount = 0;
+  lostCount = 0;
+  sleepCount = 0;
 
   if (conversationTimer) {
     clearTimeout(conversationTimer);
