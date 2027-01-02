@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -185,26 +186,21 @@ body {
 
 #message {
   margin-top: 16px;
-  color: #8eeaff;
+  color: #42ffb0;
   font-size: clamp(14px, 3vw, 20px);
+  font-weight: bold;
   text-align: center;
   min-height: 25px;
 }
 
-#robot.detected ~ #message { color: #42ffb0; }
-
 #confidence {
   margin-top: 10px;
+  min-height: 32px;
   font-size: clamp(20px, 4vw, 28px);
   font-weight: bold;
-  color: #53eaff;
-  text-shadow: 0 0 12px #00bfff;
-  letter-spacing: 1px;
-}
-
-#confidence.detected {
   color: #42ffb0;
   text-shadow: 0 0 12px #00ff9d;
+  letter-spacing: 1px;
 }
 
 #status {
@@ -233,10 +229,7 @@ button {
 }
 
 button:active { background: #087b9d; }
-
-button:disabled {
-  opacity: .5;
-}
+button:disabled { opacity: .5; }
 
 #camera { display: none; }
 
@@ -264,10 +257,8 @@ button:disabled {
     <div id="sleepIcon">Z<span>z</span><small>z</small></div>
   </div>
 
-  <div id="message">DODO IS SLEEPING... Zzz</div>
-
-  <div id="confidence">SPIDERMAN MASK: 0%</div>
-
+  <div id="message"></div>
+  <div id="confidence"></div>
   <div id="status">CONNECTING TO FIREBASE...</div>
 
   <div class="controls">
@@ -354,13 +345,12 @@ async function connectFirebase() {
     }
 
     firebaseReady = true;
-
     statusText.innerText = "FIREBASE CONNECTED";
+
     console.log("Firebase Anonymous login OK");
 
   } catch (error) {
     firebaseReady = false;
-
     statusText.innerText = "FIREBASE ERROR: " + error.message;
     console.error("Firebase error:", error);
   }
@@ -392,25 +382,13 @@ async function sendToFirebase() {
 
     console.log("FIREBASE COMMAND SENT:", commandData);
 
-    statusText.innerText = "COMMAND SENT TO ROBOT";
-
   } catch (error) {
     console.error("Firebase send error:", error);
-
-    statusText.innerText =
-      "FIREBASE SEND ERROR: " + error.message;
+    statusText.innerText = "FIREBASE SEND ERROR: " + error.message;
   }
 }
 
 // ================= FACE STATE =================
-
-function setFaceState(state) {
-  robot.classList.remove(
-    "sleeping", "awake", "detected", "talking"
-  );
-
-  if (state) robot.classList.add(state);
-}
 
 function putDodoToSleep() {
   if (conversationTimer) {
@@ -421,7 +399,8 @@ function putDodoToSleep() {
   robot.classList.remove("awake", "detected", "talking");
   robot.classList.add("sleeping");
 
-  message.innerText = "DODO IS SLEEPING... Zzz";
+  message.innerText = "";
+  confidenceText.innerText = "";
 }
 
 // ================= EYES =================
@@ -464,15 +443,12 @@ function blinkEyes() {
 // ================= START AI =================
 
 async function startAI() {
-
   if (running || starting) return;
 
   starting = true;
   startButton.disabled = true;
 
   try {
-
-    // STEP 1: OPEN CAMERA IMMEDIATELY
     statusText.innerText = "OPENING CAMERA...";
 
     if (!navigator.mediaDevices ||
@@ -492,13 +468,11 @@ async function startAI() {
     });
 
     video.srcObject = stream;
-
     video.muted = true;
     video.playsInline = true;
 
     await video.play();
 
-    // STEP 2: LOAD AI MODEL AUTOMATICALLY
     statusText.innerText = "LOADING AI MODEL...";
 
     if (!model) {
@@ -508,7 +482,6 @@ async function startAI() {
       );
     }
 
-    // STEP 3: START RECOGNITION
     running = true;
     detected = false;
     detectionLocked = false;
@@ -528,14 +501,12 @@ async function startAI() {
 
     robot.classList.add("sleeping");
 
-    confidenceText.innerText = "SPIDERMAN MASK: 0%";
-    confidenceText.classList.remove("detected");
+    confidenceText.innerText = "";
+    message.innerText = "";
 
     statusText.innerText = firebaseReady
       ? "DODO AI IS ONLINE"
       : "AI ONLINE - WAITING FOR FIREBASE";
-
-    message.innerText = "DODO IS SLEEPING... Zzz";
 
     blinkEyes();
     predictLoop();
@@ -543,7 +514,6 @@ async function startAI() {
     console.log("DODO AI STARTED");
 
   } catch (error) {
-
     console.error("START AI ERROR:", error);
 
     running = false;
@@ -556,11 +526,9 @@ async function startAI() {
     video.srcObject = null;
 
     statusText.innerText = "START ERROR: " + error.message;
-
-    message.innerText = "CAMERA OR AI START FAILED";
+    message.innerText = "";
 
   } finally {
-
     starting = false;
     startButton.disabled = false;
   }
@@ -569,11 +537,9 @@ async function startAI() {
 // ================= PREDICTION LOOP =================
 
 async function predictLoop() {
-
   if (!running) return;
 
   try {
-
     const results = await model.predict(video);
 
     const mask = results.find(
@@ -582,83 +548,61 @@ async function predictLoop() {
 
     const probability = mask ? mask.probability : 0;
 
-    const percent = Number.isFinite(probability)
-      ? Math.round(probability * 100)
-      : 0;
-
-    confidenceText.innerText =
-      "SPIDERMAN MASK: " + percent + "%";
-
     if (detectionLocked) {
-
       if (probability < RESET_THRESHOLD) {
-
         lostCount++;
 
         if (lostCount >= RESET_FRAMES) {
-
           detectionLocked = false;
           lostCount = 0;
           detectCount = 0;
           sleepCount = 0;
-
           console.log("MASK RESET - READY FOR NEXT DETECTION");
         }
-
       } else {
-
         lostCount = 0;
       }
 
     } else {
-
       if (!detected && probability >= WAKE_THRESHOLD) {
-
         sleepCount = 0;
 
         if (!robot.classList.contains("awake")) {
-
-          setFaceState("awake");
-          message.innerText = "DODO IS WAKING UP...";
+          robot.classList.remove("sleeping");
+          robot.classList.add("awake");
+          message.innerText = "";
         }
 
       } else if (!detected && probability < 0.08) {
-
         sleepCount++;
 
         if (
           sleepCount >= 5 &&
           !robot.classList.contains("sleeping")
         ) {
-
           putDodoToSleep();
         }
 
       } else if (probability >= 0.08) {
-
         sleepCount = 0;
       }
 
       if (probability >= DETECT_THRESHOLD) {
-
         detectCount++;
 
         if (
           !detected &&
           detectCount >= REQUIRED_FRAMES
         ) {
-
           onDetected();
         }
 
       } else {
-
         detectCount = 0;
       }
     }
 
   } catch (error) {
-
     console.error("AI prediction error:", error);
 
     running = false;
@@ -684,7 +628,6 @@ async function predictLoop() {
 // ================= DETECTED =================
 
 function onDetected() {
-
   if (detectionLocked) return;
 
   detected = true;
@@ -694,12 +637,14 @@ function onDetected() {
   lostCount = 0;
   sleepCount = 0;
 
+  confidenceText.innerText = "OWNER VERIFIED";
+
   sendToFirebase();
 
-  setFaceState("detected");
-  confidenceText.classList.add("detected");
+  robot.classList.remove("sleeping", "awake");
+  robot.classList.add("detected");
 
-  message.innerText = "DODO IS TALKING TO YOU!";
+  message.innerText = "HI, DO YOU NEED A KEY?";
 
   pupils.forEach(p => {
     p.style.setProperty("--gx", "0px");
@@ -710,33 +655,27 @@ function onDetected() {
     clearTimeout(conversationTimer);
   }
 
-  conversationTimer = setTimeout(() => {
+  if (voiceEnabled) {
+    speak("Hi, do you need a key?");
+  }
 
+  conversationTimer = setTimeout(() => {
     detected = false;
 
-    confidenceText.classList.remove("detected");
+    confidenceText.innerText = "";
+    message.innerText = "";
 
-    putDodoToSleep();
+    robot.classList.remove("detected", "talking", "awake");
+    robot.classList.add("sleeping");
 
-    console.log("DODO RETURNED TO SLEEP AFTER 5 SECONDS");
+    conversationTimer = null;
 
   }, SLEEP_DELAY);
-
-  if (voiceEnabled) {
-    speak("Do you need a key?");
-  }
-}
-
-// ================= LOST =================
-
-function onLost() {
-  lostCount = 0;
 }
 
 // ================= VOICE =================
 
 function speak(text) {
-
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
   window.speechSynthesis.cancel();
@@ -780,16 +719,12 @@ function speak(text) {
 // ================= ENABLE VOICE =================
 
 function enableVoice() {
-
   voiceEnabled = true;
 
   if ("speechSynthesis" in window) {
-
     window.speechSynthesis.cancel();
     speak("Voice activated");
-
   } else {
-
     statusText.innerText = "VOICE NOT SUPPORTED";
   }
 }
@@ -797,7 +732,6 @@ function enableVoice() {
 // ================= STOP AI =================
 
 function stopAI() {
-
   running = false;
   starting = false;
   detected = false;
@@ -815,7 +749,6 @@ function stopAI() {
   }
 
   if (stream) {
-
     stream.getTracks().forEach(track => track.stop());
     stream = null;
   }
@@ -832,10 +765,8 @@ function stopAI() {
 
   robot.classList.add("sleeping");
 
-  confidenceText.classList.remove("detected");
-  confidenceText.innerText = "SPIDERMAN MASK: 0%";
-
-  message.innerText = "DODO IS SLEEPING... Zzz";
+  confidenceText.innerText = "";
+  message.innerText = "";
   statusText.innerText = "AI STOPPED";
 }
 
