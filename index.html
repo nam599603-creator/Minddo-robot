@@ -10,9 +10,7 @@
 <title>DODO AI ROBOT</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -141,7 +139,6 @@ body {
   to { transform: scaleY(1.15); }
 }
 
-/* DODO ngủ dễ thương */
 #sleepIcon {
   position: absolute;
   top: 18px;
@@ -155,17 +152,19 @@ body {
   text-shadow: 0 0 12px #72cfff;
   pointer-events: none;
 }
+
 #sleepIcon span { font-size: 20px; vertical-align: 9px; }
 #sleepIcon small { font-size: 14px; vertical-align: 18px; }
+
 #robot.sleeping #sleepIcon {
   opacity: 1;
   transform: translateY(0) rotate(8deg);
   animation: snooze 1.8s ease-in-out infinite;
 }
-#robot.sleeping .eye {
-  transform: scaleY(.16);
-}
+
+#robot.sleeping .eye { transform: scaleY(.16); }
 #robot.sleeping .pupil { opacity: 0; }
+
 #robot.sleeping #mouth {
   width: 48px;
   height: 13px;
@@ -173,10 +172,13 @@ body {
   border-top: 0;
   border-radius: 0 0 30px 30px;
 }
+
 #robot.awake .eye { transform: scaleY(1); }
 #robot.awake .pupil { opacity: 1; }
+
 #robot.awake #sleepIcon,
 #robot.detected #sleepIcon { opacity: 0; }
+
 @keyframes snooze {
   0%, 100% { transform: translateY(0) rotate(8deg); }
   50% { transform: translateY(-7px) rotate(8deg); }
@@ -190,11 +192,8 @@ body {
   min-height: 25px;
 }
 
-#robot.detected ~ #message {
-  color: #42ffb0;
-}
+#robot.detected ~ #message { color: #42ffb0; }
 
-/* HIỂN THỊ PHẦN TRĂM NHẬN DIỆN */
 #confidence {
   margin-top: 10px;
   font-size: clamp(20px, 4vw, 28px);
@@ -213,6 +212,7 @@ body {
   margin: 8px;
   font-size: 14px;
   color: #b8d9e8;
+  text-align: center;
 }
 
 .controls {
@@ -233,19 +233,12 @@ button {
   font-size: 14px;
 }
 
-button:active {
-  background: #087b9d;
-}
+button:active { background: #087b9d; }
 
-#camera {
-  display: none;
-}
+#camera { display: none; }
 
 @media (orientation: portrait) {
-  #title {
-    margin-bottom: 8px;
-  }
-
+  #title { margin-bottom: 8px; }
   #robot {
     width: 94vw;
     height: 42vh;
@@ -259,7 +252,7 @@ button:active {
 
   <div id="title">DODO AI ROBOT</div>
 
-  <div id="robot">
+  <div id="robot" class="sleeping">
     <div class="eyes">
       <div class="eye"><div class="pupil"></div></div>
       <div class="eye"><div class="pupil"></div></div>
@@ -268,13 +261,11 @@ button:active {
     <div id="sleepIcon">Z<span>z</span><small>z</small></div>
   </div>
 
-  <div id="message">DODO ĐANG TÌM KIẾM...</div>
+  <div id="message">DODO ĐANG NGỦ... Zzz</div>
 
-  <div id="confidence">
-    SPIDERMAN MASK: 0%
-  </div>
+  <div id="confidence">SPIDERMAN MASK: 0%</div>
 
-  <div id="status">AI chưa khởi động</div>
+  <div id="status">Đang kết nối Firebase...</div>
 
   <div class="controls">
     <button onclick="startAI()">START AI</button>
@@ -286,14 +277,39 @@ button:active {
 
 </div>
 
+<!-- TensorFlow va Teachable Machine -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
-<script>
-const MODEL_URL = "./model/";
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-// Dia chi ESP32-S3 trong cung mang Wi-Fi
-const ESP32_URL = "http://192.168.1.177/detect";
+<script>
+
+// ================= FIREBASE CONFIG =================
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDwkHIjPq-VPDWpqchGPc3Z9MxF6VNFdAo",
+  authDomain: "minddo-akrobot.firebaseapp.com",
+  databaseURL: "https://minddo-akrobot-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "minddo-akrobot",
+  storageBucket: "minddo-akrobot.firebasestorage.app",
+  messagingSenderId: "452199922324",
+  appId: "1:452199922324:web:1fd58b7aa0f50b07dd1281"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const database = firebase.database();
+const auth = firebase.auth();
+
+let firebaseReady = false;
+
+// ================= AI CONFIG =================
+
+const MODEL_URL = "./model/";
 
 const DETECT_THRESHOLD = 0.60;
 const RESET_THRESHOLD = 0.50;
@@ -305,6 +321,7 @@ let stream = null;
 let running = false;
 let voiceEnabled = false;
 let detected = false;
+
 let detectCount = 0;
 let lostCount = 0;
 let sleepCount = 0;
@@ -318,9 +335,72 @@ const confidenceText = document.getElementById("confidence");
 
 const pupils = document.querySelectorAll(".pupil");
 
-// Chuyển trạng thái khuôn mặt DODO
+// ================= FIREBASE LOGIN =================
+
+async function connectFirebase() {
+  try {
+    statusText.innerText = "Đang đăng nhập Firebase...";
+
+    if (!auth.currentUser) {
+      await auth.signInAnonymously();
+    }
+
+    firebaseReady = true;
+
+    statusText.innerText = "FIREBASE ĐÃ KẾT NỐI";
+    console.log("Firebase Anonymous login OK");
+
+  } catch (error) {
+    firebaseReady = false;
+
+    statusText.innerText = "LỖI FIREBASE: " + error.message;
+    console.error("Firebase error:", error);
+  }
+}
+
+const firebaseConnection = connectFirebase();
+
+// ================= SEND COMMAND TO FIREBASE =================
+
+async function sendToFirebase() {
+  try {
+    await firebaseConnection;
+
+    if (!firebaseReady || !auth.currentUser) {
+      throw new Error("Firebase chưa sẵn sàng");
+    }
+
+    const commandId =
+      Date.now().toString() + "_" +
+      Math.random().toString(36).substring(2, 8);
+
+    const commandData = {
+      id: commandId,
+      command: "DETECT",
+      createdAt: Date.now()
+    };
+
+    await database.ref("robot/request").set(commandData);
+
+    console.log("FIREBASE COMMAND SENT:", commandData);
+
+    statusText.innerText = "ĐÃ GỬI LỆNH ĐẾN ROBOT";
+
+  } catch (error) {
+    console.error("Firebase send error:", error);
+
+    statusText.innerText =
+      "LỖI GỬI LỆNH FIREBASE: " + error.message;
+  }
+}
+
+// ================= FACE STATE =================
+
 function setFaceState(state) {
-  robot.classList.remove("sleeping", "awake", "detected", "talking");
+  robot.classList.remove(
+    "sleeping", "awake", "detected", "talking"
+  );
+
   if (state) robot.classList.add(state);
 }
 
@@ -329,12 +409,15 @@ function putDodoToSleep() {
     clearTimeout(conversationTimer);
     conversationTimer = null;
   }
+
   robot.classList.remove("awake", "detected", "talking");
   robot.classList.add("sleeping");
+
   message.innerText = "DODO ĐANG NGỦ... Zzz";
 }
 
-// Mắt đảo nhìn xung quanh
+// ================= EYES =================
+
 function moveEyes() {
   if (!running || detected) return;
 
@@ -358,7 +441,6 @@ function moveEyes() {
   });
 }
 
-// Chớp mắt ngẫu nhiên
 function blinkEyes() {
   if (!running) return;
 
@@ -371,7 +453,8 @@ function blinkEyes() {
   setTimeout(blinkEyes, 2200 + Math.random() * 2800);
 }
 
-// Khởi động AI
+// ================= START AI =================
+
 async function startAI() {
   if (running) return;
 
@@ -412,12 +495,18 @@ async function startAI() {
     detected = false;
     detectCount = 0;
     lostCount = 0;
-
-    robot.classList.remove("detected", "talking", "blink", "awake");
-    robot.classList.add("sleeping");
     sleepCount = 0;
 
-    statusText.innerText = "DODO AI ĐANG HOẠT ĐỘNG";
+    robot.classList.remove(
+      "detected", "talking", "blink", "awake"
+    );
+
+    robot.classList.add("sleeping");
+
+    statusText.innerText = firebaseReady
+      ? "DODO AI ĐANG HOẠT ĐỘNG"
+      : "AI HOẠT ĐỘNG - ĐANG CHỜ FIREBASE";
+
     message.innerText = "DODO ĐANG NGỦ... Zzz";
 
     blinkEyes();
@@ -429,7 +518,8 @@ async function startAI() {
   }
 }
 
-// Vòng lặp nhận diện
+// ================= PREDICTION LOOP =================
+
 async function predictLoop() {
   if (!running) return;
 
@@ -442,7 +532,6 @@ async function predictLoop() {
 
     const probability = mask ? mask.probability : 0;
 
-    // Cập nhật phần trăm lên màn hình
     const percent = Number.isFinite(probability)
       ? Math.round(probability * 100)
       : 0;
@@ -450,22 +539,30 @@ async function predictLoop() {
     confidenceText.innerText =
       "SPIDERMAN MASK: " + percent + "%";
 
-    // Có dấu hiệu bạn đang đi tới: DODO tỉnh dậy, mở mắt theo dõi
+    // DODO tỉnh dậy khi thấy dấu hiệu đối tượng
     if (!detected && probability >= WAKE_THRESHOLD) {
       sleepCount = 0;
+
       if (!robot.classList.contains("awake")) {
         setFaceState("awake");
         message.innerText = "DODO ĐANG TỈNH DẬY...";
       }
+
     } else if (!detected && probability < 0.08) {
       sleepCount++;
-      if (sleepCount >= 5 && !robot.classList.contains("sleeping")) {
+
+      if (
+        sleepCount >= 5 &&
+        !robot.classList.contains("sleeping")
+      ) {
         putDodoToSleep();
       }
+
     } else if (probability >= 0.08) {
       sleepCount = 0;
     }
 
+    // Nhận diện thành công
     if (probability >= DETECT_THRESHOLD) {
       detectCount++;
       lostCount = 0;
@@ -483,6 +580,7 @@ async function predictLoop() {
         if (detected && lostCount >= 5) {
           onLost();
         }
+
       } else {
         lostCount = 0;
       }
@@ -499,27 +597,13 @@ async function predictLoop() {
   }
 }
 
-// Gui lenh den ESP32 khi AI nhan dien dung mat na
-async function sendToESP32() {
-  try {
-    const response = await fetch(ESP32_URL, {
-      method: "POST"
-    });
+// ================= DETECTED =================
 
-    const result = await response.text();
-    console.log("ESP32 response:", result);
-  } catch (error) {
-    console.error("Khong the ket noi ESP32:", error);
-    statusText.innerText = "Đã nhận diện - không kết nối được ESP32";
-  }
-}
-
-// Phát hiện Spider-Man Mask
 function onDetected() {
   detected = true;
 
-  // Chi gui mot lenh khi da nhan dien thanh cong (>= 60% trong 3 frame)
-  sendToESP32();
+  // Gui lenh Firebase mot lan khi nhan dien thanh cong
+  sendToFirebase();
 
   setFaceState("detected");
   confidenceText.classList.add("detected");
@@ -534,19 +618,25 @@ function onDetected() {
   if (voiceEnabled) {
     speak("Do you need a key?");
   } else {
-    // Không bật giọng nói thì vẫn thể hiện đang trò chuyện một chút
-    conversationTimer = setTimeout(putDodoToSleep, 2500);
+    conversationTimer = setTimeout(
+      putDodoToSleep,
+      2500
+    );
   }
 }
 
-// Mất dấu mặt nạ
+// ================= LOST =================
+
 function onLost() {
   detected = false;
+
   confidenceText.classList.remove("detected");
+
   putDodoToSleep();
 }
 
-// Phát giọng nói
+// ================= VOICE =================
+
 function speak(text) {
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
@@ -586,7 +676,8 @@ function speak(text) {
   window.speechSynthesis.speak(utterance);
 }
 
-// Bật âm thanh
+// ================= ENABLE VOICE =================
+
 function enableVoice() {
   voiceEnabled = true;
 
@@ -594,14 +685,17 @@ function enableVoice() {
     window.speechSynthesis.cancel();
     speak("Voice activated");
   } else {
-    statusText.innerText = "Trình duyệt không hỗ trợ giọng nói";
+    statusText.innerText =
+      "Trình duyệt không hỗ trợ giọng nói";
   }
 }
 
-// Dừng AI
+// ================= STOP AI =================
+
 function stopAI() {
   running = false;
   detected = false;
+
   if (conversationTimer) {
     clearTimeout(conversationTimer);
     conversationTimer = null;
@@ -618,18 +712,24 @@ function stopAI() {
 
   video.srcObject = null;
 
-  robot.classList.remove("detected", "talking", "blink", "awake");
-  robot.classList.add("sleeping");
-  confidenceText.classList.remove("detected");
+  robot.classList.remove(
+    "detected", "talking", "blink", "awake"
+  );
 
+  robot.classList.add("sleeping");
+
+  confidenceText.classList.remove("detected");
   confidenceText.innerText = "SPIDERMAN MASK: 0%";
 
   message.innerText = "DODO ĐANG NGỦ... Zzz";
   statusText.innerText = "AI đã dừng";
 }
 
-// Điều khiển mắt
+// ================= EYE CONTROL =================
+
 setInterval(moveEyes, 1100);
+
+// ================= INITIALIZE =================
 
 </script>
 </body>
