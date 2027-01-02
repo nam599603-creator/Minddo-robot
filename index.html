@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -261,11 +261,11 @@ button:active { background: #087b9d; }
     <div id="sleepIcon">Z<span>z</span><small>z</small></div>
   </div>
 
-  <div id="message">DODO ĐANG NGỦ... Zzz</div>
+  <div id="message">DODO IS SLEEPING... Zzz</div>
 
   <div id="confidence">SPIDERMAN MASK: 0%</div>
 
-  <div id="status">Đang kết nối Firebase...</div>
+  <div id="status">CONNECTING TO FIREBASE...</div>
 
   <div class="controls">
     <button onclick="startAI()">START AI</button>
@@ -277,11 +277,9 @@ button:active { background: #087b9d; }
 
 </div>
 
-<!-- TensorFlow va Teachable Machine -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
-<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -324,10 +322,7 @@ let stream = null;
 let running = false;
 let voiceEnabled = false;
 
-// detected: đang trong thời gian biểu cảm sau nhận diện
 let detected = false;
-
-// detectionLocked: đã kích hoạt một lần, chờ mặt nạ rời camera
 let detectionLocked = false;
 
 let detectCount = 0;
@@ -347,7 +342,7 @@ const pupils = document.querySelectorAll(".pupil");
 
 async function connectFirebase() {
   try {
-    statusText.innerText = "Đang đăng nhập Firebase...";
+    statusText.innerText = "CONNECTING TO FIREBASE...";
 
     if (!auth.currentUser) {
       await auth.signInAnonymously();
@@ -355,13 +350,13 @@ async function connectFirebase() {
 
     firebaseReady = true;
 
-    statusText.innerText = "FIREBASE ĐÃ KẾT NỐI";
+    statusText.innerText = "FIREBASE CONNECTED";
     console.log("Firebase Anonymous login OK");
 
   } catch (error) {
     firebaseReady = false;
 
-    statusText.innerText = "LỖI FIREBASE: " + error.message;
+    statusText.innerText = "FIREBASE ERROR: " + error.message;
     console.error("Firebase error:", error);
   }
 }
@@ -375,7 +370,7 @@ async function sendToFirebase() {
     await firebaseConnection;
 
     if (!firebaseReady || !auth.currentUser) {
-      throw new Error("Firebase chưa sẵn sàng");
+      throw new Error("Firebase is not ready");
     }
 
     const commandId =
@@ -392,13 +387,13 @@ async function sendToFirebase() {
 
     console.log("FIREBASE COMMAND SENT:", commandData);
 
-    statusText.innerText = "ĐÃ GỬI LỆNH ĐẾN ROBOT";
+    statusText.innerText = "COMMAND SENT TO ROBOT";
 
   } catch (error) {
     console.error("Firebase send error:", error);
 
     statusText.innerText =
-      "LỖI GỬI LỆNH FIREBASE: " + error.message;
+      "FIREBASE SEND ERROR: " + error.message;
   }
 }
 
@@ -421,7 +416,7 @@ function putDodoToSleep() {
   robot.classList.remove("awake", "detected", "talking");
   robot.classList.add("sleeping");
 
-  message.innerText = "DODO ĐANG NGỦ... Zzz";
+  message.innerText = "DODO IS SLEEPING... Zzz";
 }
 
 // ================= EYES =================
@@ -467,7 +462,7 @@ async function startAI() {
   if (running) return;
 
   try {
-    statusText.innerText = "Đang tải mô hình AI...";
+    statusText.innerText = "LOADING AI MODEL...";
 
     confidenceText.innerText = "SPIDERMAN MASK: 0%";
     confidenceText.classList.remove("detected");
@@ -479,7 +474,7 @@ async function startAI() {
       );
     }
 
-    statusText.innerText = "Đang mở camera...";
+    statusText.innerText = "STARTING CAMERA...";
 
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -519,16 +514,16 @@ async function startAI() {
     robot.classList.add("sleeping");
 
     statusText.innerText = firebaseReady
-      ? "DODO AI ĐANG HOẠT ĐỘNG"
-      : "AI HOẠT ĐỘNG - ĐANG CHỜ FIREBASE";
+      ? "DODO AI IS ONLINE"
+      : "AI ONLINE - WAITING FOR FIREBASE";
 
-    message.innerText = "DODO ĐANG NGỦ... Zzz";
+    message.innerText = "DODO IS SLEEPING... Zzz";
 
     blinkEyes();
     predictLoop();
 
   } catch (error) {
-    statusText.innerText = "LỖI: " + error.message;
+    statusText.innerText = "AI ERROR: " + error.message;
     stopAI();
   }
 }
@@ -554,7 +549,7 @@ async function predictLoop() {
     confidenceText.innerText =
       "SPIDERMAN MASK: " + percent + "%";
 
-    // Nếu đã nhận diện, chờ mặt nạ rời khỏi camera
+    // Wait until the mask is removed before detecting again
     if (detectionLocked) {
       if (probability < RESET_THRESHOLD) {
         lostCount++;
@@ -572,13 +567,14 @@ async function predictLoop() {
       }
 
     } else {
-      // DODO tỉnh dậy khi thấy dấu hiệu đối tượng
+
+      // Wake DODO when an object is detected
       if (!detected && probability >= WAKE_THRESHOLD) {
         sleepCount = 0;
 
         if (!robot.classList.contains("awake")) {
           setFaceState("awake");
-          message.innerText = "DODO ĐANG TỈNH DẬY...";
+          message.innerText = "DODO IS WAKING UP...";
         }
 
       } else if (!detected && probability < 0.08) {
@@ -595,7 +591,7 @@ async function predictLoop() {
         sleepCount = 0;
       }
 
-      // Kiểm tra nhận diện thành công
+      // Check for successful mask recognition
       if (probability >= DETECT_THRESHOLD) {
         detectCount++;
 
@@ -612,7 +608,7 @@ async function predictLoop() {
     }
 
   } catch (error) {
-    statusText.innerText = "LỖI AI: " + error.message;
+    statusText.innerText = "AI ERROR: " + error.message;
     console.error("AI prediction error:", error);
     stopAI();
     return;
@@ -635,20 +631,20 @@ function onDetected() {
   lostCount = 0;
   sleepCount = 0;
 
-  // Gửi lệnh Firebase một lần duy nhất
+  // Send Firebase command only once
   sendToFirebase();
 
   setFaceState("detected");
   confidenceText.classList.add("detected");
 
-  message.innerText = "DODO ĐANG NÓI CHUYỆN VỚI BẠN!";
+  message.innerText = "DODO IS TALKING TO YOU!";
 
   pupils.forEach(p => {
     p.style.setProperty("--gx", "0px");
     p.style.setProperty("--gy", "0px");
   });
 
-  // Hẹn giờ ngủ sau 5 giây
+  // Return to sleep after 5 seconds
   if (conversationTimer) {
     clearTimeout(conversationTimer);
   }
@@ -672,8 +668,8 @@ function onDetected() {
 // ================= LOST =================
 
 function onLost() {
-  // Không đưa DODO về ngủ ngay khi mất mặt nạ.
-  // Bộ đếm 5 giây sẽ xử lý việc trở về trạng thái ngủ.
+  // Do not return to sleep immediately.
+  // The 5-second timer controls the sleep transition.
   lostCount = 0;
 }
 
@@ -710,7 +706,6 @@ function speak(text) {
   };
 
   utterance.onend = () => {
-    // Chỉ dừng hiệu ứng nói, KHÔNG cho robot ngủ.
     robot.classList.remove("talking");
   };
 
@@ -730,8 +725,7 @@ function enableVoice() {
     window.speechSynthesis.cancel();
     speak("Voice activated");
   } else {
-    statusText.innerText =
-      "Trình duyệt không hỗ trợ giọng nói";
+    statusText.innerText = "VOICE NOT SUPPORTED";
   }
 }
 
@@ -771,8 +765,8 @@ function stopAI() {
   confidenceText.classList.remove("detected");
   confidenceText.innerText = "SPIDERMAN MASK: 0%";
 
-  message.innerText = "DODO ĐANG NGỦ... Zzz";
-  statusText.innerText = "AI đã dừng";
+  message.innerText = "DODO IS SLEEPING... Zzz";
+  statusText.innerText = "AI STOPPED";
 }
 
 // ================= EYE CONTROL =================
