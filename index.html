@@ -10,13 +10,13 @@
 <title>MIND DO - AI ROBOT</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
-  width: 100vw;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: 100dvh;
   background: radial-gradient(circle at center, #18334b, #07111e 75%);
   color: white;
   font-family: Arial, sans-serif;
@@ -24,30 +24,75 @@ body {
 
 #app {
   width: 100%;
-  height: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 12px;
+  justify-content: flex-start;
+  padding: 14px;
+  gap: 10px;
 }
 
 #title {
   color: #53eaff;
-  letter-spacing: 5px;
-  font-size: clamp(18px, 4vw, 28px);
-  margin-bottom: 12px;
+  letter-spacing: 4px;
+  font-size: clamp(19px, 4vw, 28px);
+  margin: 5px 0;
+  text-align: center;
   text-shadow: 0 0 15px #00bfff;
 }
 
+/* LIVE CAMERA */
+
+#cameraBox {
+  width: min(90vw, 420px);
+  position: relative;
+  border: 3px solid #2785a8;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #020a11;
+  box-shadow: 0 0 22px #00bfff55;
+}
+
+#cameraLabel {
+  background: #12364b;
+  color: #53eaff;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+#camera {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transform: scaleX(-1);
+  background: #07111e;
+}
+
+#cameraPlaceholder {
+  position: absolute;
+  inset: 40px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #83b6cb;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* ROBOT */
+
 #robot {
-  width: min(85vw, 620px);
-  height: min(60vh, 360px);
-  min-height: 190px;
-  border: 5px solid #2785a8;
-  border-radius: 48px;
+  width: min(85vw, 420px);
+  height: 205px;
+  border: 4px solid #2785a8;
+  border-radius: 38px;
   background: linear-gradient(145deg, #193c55, #071724);
-  box-shadow: 0 0 35px #00bfff66, inset 0 0 30px #00bfff22;
+  box-shadow: 0 0 30px #00bfff66, inset 0 0 25px #00bfff22;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -58,20 +103,20 @@ body {
 
 #robot.detected {
   border-color: #36ffb0;
-  box-shadow: 0 0 45px #00ff9d88, inset 0 0 30px #00ff9d22;
+  box-shadow: 0 0 40px #00ff9d88, inset 0 0 25px #00ff9d22;
 }
 
 .eyes {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: clamp(35px, 10vw, 90px);
+  gap: clamp(35px, 10vw, 75px);
   width: 100%;
 }
 
 .eye {
-  width: clamp(75px, 16vw, 125px);
-  height: clamp(75px, 16vw, 125px);
+  width: clamp(70px, 16vw, 105px);
+  height: clamp(70px, 16vw, 105px);
   border-radius: 50%;
   background: #e8fbff;
   box-shadow: 0 0 22px #00cfff;
@@ -108,26 +153,25 @@ body {
 }
 
 #mouth {
-  width: 110px;
-  height: 20px;
+  width: 90px;
+  height: 18px;
   border: 5px solid #43eaff;
   border-top: 0;
   border-radius: 0 0 50px 50px;
   transition: all .2s;
-  position: relative;
 }
 
 #robot.detected #mouth {
-  width: 125px;
-  height: 38px;
+  width: 110px;
+  height: 35px;
   border: 5px solid #42ffb0;
   border-top: 0;
   border-radius: 0 0 70px 70px;
 }
 
 #robot.talking #mouth {
-  width: 65px;
-  height: 48px;
+  width: 60px;
+  height: 45px;
   border: 5px solid #42ffb0;
   border-radius: 50%;
   background: #06251e;
@@ -141,71 +185,87 @@ body {
 
 #sleepIcon {
   position: absolute;
-  top: 18px;
-  right: 28px;
+  top: 12px;
+  right: 22px;
   color: #a9dfff;
-  font-size: 27px;
+  font-size: 25px;
   font-weight: bold;
   opacity: 0;
-  transform: translateY(8px) rotate(8deg);
   transition: .3s;
   text-shadow: 0 0 12px #72cfff;
-  pointer-events: none;
 }
 
-#sleepIcon span { font-size: 20px; vertical-align: 9px; }
-#sleepIcon small { font-size: 14px; vertical-align: 18px; }
+#sleepIcon span {
+  font-size: 18px;
+  vertical-align: 9px;
+}
+
+#sleepIcon small {
+  font-size: 13px;
+  vertical-align: 17px;
+}
 
 #robot.sleeping #sleepIcon {
   opacity: 1;
-  transform: translateY(0) rotate(8deg);
   animation: snooze 1.8s ease-in-out infinite;
 }
 
-#robot.sleeping .eye { transform: scaleY(.16); }
-#robot.sleeping .pupil { opacity: 0; }
+#robot.sleeping .eye {
+  transform: scaleY(.16);
+}
+
+#robot.sleeping .pupil {
+  opacity: 0;
+}
 
 #robot.sleeping #mouth {
-  width: 48px;
-  height: 13px;
+  width: 45px;
+  height: 12px;
   border: 4px solid #8eeaff;
   border-top: 0;
-  border-radius: 0 0 30px 30px;
 }
 
-#robot.awake .eye { transform: scaleY(1); }
-#robot.awake .pupil { opacity: 1; }
+#robot.awake .eye {
+  transform: scaleY(1);
+}
+
+#robot.awake .pupil {
+  opacity: 1;
+}
 
 #robot.awake #sleepIcon,
-#robot.detected #sleepIcon { opacity: 0; }
+#robot.detected #sleepIcon {
+  opacity: 0;
+}
 
 @keyframes snooze {
-  0%, 100% { transform: translateY(0) rotate(8deg); }
-  50% { transform: translateY(-7px) rotate(8deg); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
 }
 
-#message {
-  margin-top: 16px;
-  color: #42ffb0;
-  font-size: clamp(14px, 3vw, 20px);
-  font-weight: bold;
-  text-align: center;
-  min-height: 25px;
-}
+/* AI RESULT */
 
 #confidence {
-  margin-top: 10px;
   min-height: 32px;
-  font-size: clamp(20px, 4vw, 28px);
+  font-size: clamp(20px, 4vw, 27px);
   font-weight: bold;
   color: #42ffb0;
   text-shadow: 0 0 12px #00ff9d;
   letter-spacing: 1px;
+  text-align: center;
+}
+
+#message {
+  color: #42ffb0;
+  font-size: clamp(14px, 3vw, 19px);
+  font-weight: bold;
+  text-align: center;
+  min-height: 24px;
 }
 
 #status {
-  margin: 8px;
-  font-size: 14px;
+  min-height: 18px;
+  font-size: 13px;
   color: #b8d9e8;
   text-align: center;
 }
@@ -215,29 +275,39 @@ body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 10px;
+  margin: 5px 0 15px;
 }
 
 button {
-  padding: 12px 20px;
+  padding: 12px 19px;
   border: 1px solid #43dfff;
   border-radius: 12px;
   background: #12364b;
   color: white;
   font-weight: bold;
   font-size: 14px;
+  cursor: pointer;
 }
 
-button:active { background: #087b9d; }
-button:disabled { opacity: .5; }
+button:active {
+  background: #087b9d;
+}
 
-#camera { display: none; }
+button:disabled {
+  opacity: .5;
+}
 
-@media (orientation: portrait) {
-  #title { margin-bottom: 8px; }
+@media (max-height: 750px) {
+  #app {
+    gap: 7px;
+  }
+
+  #cameraBox {
+    width: min(75vw, 330px);
+  }
+
   #robot {
-    width: 94vw;
-    height: 42vh;
+    height: 170px;
   }
 }
 </style>
@@ -248,17 +318,25 @@ button:disabled { opacity: .5; }
 
   <div id="title">MIND DO - AI ROBOT</div>
 
+  <div id="cameraBox">
+    <div id="cameraLabel">LIVE CAMERA - AI SCANNING</div>
+    <video id="camera" autoplay playsinline muted></video>
+    <div id="cameraPlaceholder">CAMERA NOT STARTED</div>
+  </div>
+
   <div id="robot" class="sleeping">
     <div class="eyes">
       <div class="eye"><div class="pupil"></div></div>
       <div class="eye"><div class="pupil"></div></div>
     </div>
+
     <div id="mouth"></div>
     <div id="sleepIcon">Z<span>z</span><small>z</small></div>
   </div>
 
+  <div id="confidence">SPIDERMAN MASK: 0%</div>
+
   <div id="message"></div>
-  <div id="confidence"></div>
   <div id="status"></div>
 
   <div class="controls">
@@ -266,8 +344,6 @@ button:disabled { opacity: .5; }
     <button onclick="stopAI()">STOP</button>
     <button onclick="enableVoice()">ENABLE VOICE</button>
   </div>
-
-  <video id="camera" autoplay playsinline muted></video>
 
 </div>
 
@@ -331,6 +407,7 @@ const message = document.getElementById("message");
 const statusText = document.getElementById("status");
 const confidenceText = document.getElementById("confidence");
 const startButton = document.getElementById("startButton");
+const cameraPlaceholder = document.getElementById("cameraPlaceholder");
 
 const pupils = document.querySelectorAll(".pupil");
 
@@ -338,22 +415,17 @@ const pupils = document.querySelectorAll(".pupil");
 
 async function connectFirebase() {
   try {
-    // Không hiển thị thông báo khi kết nối thành công.
-    statusText.innerText = "";
-
     if (!auth.currentUser) {
       await auth.signInAnonymously();
     }
 
     firebaseReady = true;
-    statusText.innerText = "";
-
     console.log("Firebase Anonymous login OK");
 
   } catch (error) {
     firebaseReady = false;
-    statusText.innerText = "FIREBASE ERROR: " + error.message;
     console.error("Firebase error:", error);
+    statusText.innerText = "FIREBASE ERROR: " + error.message;
   }
 }
 
@@ -401,7 +473,6 @@ function putDodoToSleep() {
   robot.classList.add("sleeping");
 
   message.innerText = "";
-  confidenceText.innerText = "";
 }
 
 // ================= EYES =================
@@ -474,6 +545,8 @@ async function startAI() {
 
     await video.play();
 
+    cameraPlaceholder.style.display = "none";
+
     statusText.innerText = "LOADING AI MODEL...";
 
     if (!model) {
@@ -502,16 +575,14 @@ async function startAI() {
 
     robot.classList.add("sleeping");
 
-    confidenceText.innerText = "";
+    confidenceText.innerText = "SPIDERMAN MASK: 0%";
     message.innerText = "";
-
-    // Xóa trạng thái ONLINE khi AI hoạt động bình thường.
     statusText.innerText = "";
 
     blinkEyes();
     predictLoop();
 
-    console.log("DODO AI STARTED");
+    console.log("AI STARTED");
 
   } catch (error) {
     console.error("START AI ERROR:", error);
@@ -524,9 +595,9 @@ async function startAI() {
     }
 
     video.srcObject = null;
+    cameraPlaceholder.style.display = "flex";
 
     statusText.innerText = "START ERROR: " + error.message;
-    message.innerText = "";
 
   } finally {
     starting = false;
@@ -548,6 +619,12 @@ async function predictLoop() {
 
     const probability = mask ? mask.probability : 0;
 
+    // LIVE AI CONFIDENCE DISPLAY
+    const percentage = Math.round(probability * 100);
+
+    confidenceText.innerText =
+      "SPIDERMAN MASK: " + percentage + "%";
+
     if (detectionLocked) {
       if (probability < RESET_THRESHOLD) {
         lostCount++;
@@ -557,6 +634,7 @@ async function predictLoop() {
           lostCount = 0;
           detectCount = 0;
           sleepCount = 0;
+
           console.log("MASK RESET - READY FOR NEXT DETECTION");
         }
       } else {
@@ -613,6 +691,7 @@ async function predictLoop() {
     }
 
     video.srcObject = null;
+    cameraPlaceholder.style.display = "flex";
 
     statusText.innerText = "AI ERROR: " + error.message;
     startButton.disabled = false;
@@ -637,8 +716,7 @@ function onDetected() {
   lostCount = 0;
   sleepCount = 0;
 
-  confidenceText.innerText = "OWNER VERIFIED";
-
+  // Keep live percentage visible.
   sendToFirebase();
 
   robot.classList.remove("sleeping", "awake");
@@ -662,7 +740,6 @@ function onDetected() {
   conversationTimer = setTimeout(() => {
     detected = false;
 
-    confidenceText.innerText = "";
     message.innerText = "";
 
     robot.classList.remove("detected", "talking", "awake");
@@ -758,6 +835,7 @@ function stopAI() {
   }
 
   video.srcObject = null;
+  cameraPlaceholder.style.display = "flex";
 
   robot.classList.remove(
     "detected", "talking", "blink", "awake"
@@ -765,7 +843,7 @@ function stopAI() {
 
   robot.classList.add("sleeping");
 
-  confidenceText.innerText = "";
+  confidenceText.innerText = "SPIDERMAN MASK: 0%";
   message.innerText = "";
   statusText.innerText = "";
 }
