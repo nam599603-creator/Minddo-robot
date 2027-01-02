@@ -1,399 +1,4 @@
 
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="DODO ROBOT">
-<title>DODO AI ROBOT</title>
-
-<style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  width: 100vw;
-  height: 100dvh;
-  overflow: hidden;
-  background: radial-gradient(circle at center, #18334b, #07111e 75%);
-  color: white;
-  font-family: Arial, sans-serif;
-}
-
-#app {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-#title {
-  color: #53eaff;
-  letter-spacing: 5px;
-  font-size: clamp(18px, 4vw, 28px);
-  margin-bottom: 12px;
-  text-shadow: 0 0 15px #00bfff;
-}
-
-#robot {
-  width: min(85vw, 620px);
-  height: min(60vh, 360px);
-  min-height: 190px;
-  border: 5px solid #2785a8;
-  border-radius: 48px;
-  background: linear-gradient(145deg, #193c55, #071724);
-  box-shadow: 0 0 35px #00bfff66, inset 0 0 30px #00bfff22;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-evenly;
-  position: relative;
-  transition: .3s;
-}
-
-#robot.detected {
-  border-color: #36ffb0;
-  box-shadow: 0 0 45px #00ff9d88, inset 0 0 30px #00ff9d22;
-}
-
-.eyes {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(35px, 10vw, 90px);
-  width: 100%;
-}
-
-.eye {
-  width: clamp(75px, 16vw, 125px);
-  height: clamp(75px, 16vw, 125px);
-  border-radius: 50%;
-  background: #e8fbff;
-  box-shadow: 0 0 22px #00cfff;
-  position: relative;
-  overflow: hidden;
-  transition: transform .12s;
-}
-
-.pupil {
-  width: 35%;
-  height: 45%;
-  background: #071725;
-  border-radius: 50%;
-  position: absolute;
-  left: 32.5%;
-  top: 27%;
-  transform: translate(var(--gx, 0px), var(--gy, 0px));
-  transition: transform .35s ease;
-}
-
-.pupil::after {
-  content: "";
-  width: 25%;
-  height: 25%;
-  background: white;
-  border-radius: 50%;
-  position: absolute;
-  top: 15%;
-  left: 20%;
-}
-
-#robot.blink .eye {
-  transform: scaleY(.08);
-}
-
-#mouth {
-  width: 110px;
-  height: 20px;
-  border: 5px solid #43eaff;
-  border-top: 0;
-  border-radius: 0 0 50px 50px;
-  transition: all .2s;
-  position: relative;
-}
-
-#robot.detected #mouth {
-  width: 125px;
-  height: 38px;
-  border: 5px solid #42ffb0;
-  border-top: 0;
-  border-radius: 0 0 70px 70px;
-}
-
-#robot.talking #mouth {
-  width: 65px;
-  height: 48px;
-  border: 5px solid #42ffb0;
-  border-radius: 50%;
-  background: #06251e;
-  animation: talk .22s infinite alternate;
-}
-
-@keyframes talk {
-  from { transform: scaleY(.55); }
-  to { transform: scaleY(1.15); }
-}
-
-#sleepIcon {
-  position: absolute;
-  top: 18px;
-  right: 28px;
-  color: #a9dfff;
-  font-size: 27px;
-  font-weight: bold;
-  opacity: 0;
-  transform: translateY(8px) rotate(8deg);
-  transition: .3s;
-  text-shadow: 0 0 12px #72cfff;
-  pointer-events: none;
-}
-
-#sleepIcon span { font-size: 20px; vertical-align: 9px; }
-#sleepIcon small { font-size: 14px; vertical-align: 18px; }
-
-#robot.sleeping #sleepIcon {
-  opacity: 1;
-  transform: translateY(0) rotate(8deg);
-  animation: snooze 1.8s ease-in-out infinite;
-}
-
-#robot.sleeping .eye { transform: scaleY(.16); }
-#robot.sleeping .pupil { opacity: 0; }
-
-#robot.sleeping #mouth {
-  width: 48px;
-  height: 13px;
-  border: 4px solid #8eeaff;
-  border-top: 0;
-  border-radius: 0 0 30px 30px;
-}
-
-#robot.awake .eye { transform: scaleY(1); }
-#robot.awake .pupil { opacity: 1; }
-
-#robot.awake #sleepIcon,
-#robot.detected #sleepIcon { opacity: 0; }
-
-@keyframes snooze {
-  0%, 100% { transform: translateY(0) rotate(8deg); }
-  50% { transform: translateY(-7px) rotate(8deg); }
-}
-
-#message {
-  margin-top: 16px;
-  color: #8eeaff;
-  font-size: clamp(14px, 3vw, 20px);
-  text-align: center;
-  min-height: 25px;
-}
-
-#robot.detected ~ #message { color: #42ffb0; }
-
-#confidence {
-  margin-top: 10px;
-  font-size: clamp(20px, 4vw, 28px);
-  font-weight: bold;
-  color: #53eaff;
-  text-shadow: 0 0 12px #00bfff;
-  letter-spacing: 1px;
-}
-
-#confidence.detected {
-  color: #42ffb0;
-  text-shadow: 0 0 12px #00ff9d;
-}
-
-#status {
-  margin: 8px;
-  font-size: 14px;
-  color: #b8d9e8;
-  text-align: center;
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-button {
-  padding: 12px 20px;
-  border: 1px solid #43dfff;
-  border-radius: 12px;
-  background: #12364b;
-  color: white;
-  font-weight: bold;
-  font-size: 14px;
-}
-
-button:active { background: #087b9d; }
-
-#camera { display: none; }
-
-@media (orientation: portrait) {
-  #title { margin-bottom: 8px; }
-  #robot {
-    width: 94vw;
-    height: 42vh;
-  }
-}
-</style>
-</head>
-
-<body>
-<div id="app">
-
-  <div id="title">DODO AI ROBOT</div>
-
-  <div id="robot" class="sleeping">
-    <div class="eyes">
-      <div class="eye"><div class="pupil"></div></div>
-      <div class="eye"><div class="pupil"></div></div>
-    </div>
-    <div id="mouth"></div>
-    <div id="sleepIcon">Z<span>z</span><small>z</small></div>
-  </div>
-
-  <div id="message">DODO ĐANG NGỦ... Zzz</div>
-
-  <div id="confidence">SPIDERMAN MASK: 0%</div>
-
-  <div id="status">Đang kết nối Firebase...</div>
-
-  <div class="controls">
-    <button onclick="startAI()">START AI</button>
-    <button onclick="stopAI()">STOP</button>
-    <button onclick="enableVoice()">ENABLE VOICE</button>
-  </div>
-
-  <video id="camera" autoplay playsinline muted></video>
-
-</div>
-
-<!-- TensorFlow va Teachable Machine -->
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
-
-<!-- Firebase SDK -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-
-<script>
-
-// ================= FIREBASE CONFIG =================
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDwkHIjPq-VPDWpqchGPc3Z9MxF6VNFdAo",
-  authDomain: "minddo-akrobot.firebaseapp.com",
-  databaseURL: "https://minddo-akrobot-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "minddo-akrobot",
-  storageBucket: "minddo-akrobot.firebasestorage.app",
-  messagingSenderId: "452199922324",
-  appId: "1:452199922324:web:1fd58b7aa0f50b07dd1281"
-};
-
-firebase.initializeApp(firebaseConfig);
-
-const database = firebase.database();
-const auth = firebase.auth();
-
-let firebaseReady = false;
-
-// ================= AI CONFIG =================
-
-const MODEL_URL = "./model/";
-
-const DETECT_THRESHOLD = 0.60;
-const RESET_THRESHOLD = 0.50;
-const WAKE_THRESHOLD = 0.12;
-const REQUIRED_FRAMES = 3;
-
-let model = null;
-let stream = null;
-let running = false;
-let voiceEnabled = false;
-let detected = false;
-
-let detectCount = 0;
-let lostCount = 0;
-let sleepCount = 0;
-let conversationTimer = null;
-
-const video = document.getElementById("camera");
-const robot = document.getElementById("robot");
-const message = document.getElementById("message");
-const statusText = document.getElementById("status");
-const confidenceText = document.getElementById("confidence");
-
-const pupils = document.querySelectorAll(".pupil");
-
-// ================= FIREBASE LOGIN =================
-
-async function connectFirebase() {
-  try {
-    statusText.innerText = "Đang đăng nhập Firebase...";
-
-    if (!auth.currentUser) {
-      await auth.signInAnonymously();
-    }
-
-    firebaseReady = true;
-
-    statusText.innerText = "FIREBASE ĐÃ KẾT NỐI";
-    console.log("Firebase Anonymous login OK");
-
-  } catch (error) {
-    firebaseReady = false;
-
-    statusText.innerText = "LỖI FIREBASE: " + error.message;
-    console.error("Firebase error:", error);
-  }
-}
-
-const firebaseConnection = connectFirebase();
-
-// ================= SEND COMMAND TO FIREBASE =================
-
-async function sendToFirebase() {
-  try {
-    await firebaseConnection;
-
-    if (!firebaseReady || !auth.currentUser) {
-      throw new Error("Firebase chưa sẵn sàng");
-    }
-
-    const commandId =
-      Date.now().toString() + "_" +
-      Math.random().toString(36).substring(2, 8);
-
-    const commandData = {
-      id: commandId,
-      command: "DETECT",
-      createdAt: Date.now()
-    };
-
-    await database.ref("robot/request").set(commandData);
-
-    console.log("FIREBASE COMMAND SENT:", commandData);
-
-    statusText.innerText = "ĐÃ GỬI LỆNH ĐẾN ROBOT";
-
-  } catch (error) {
-    console.error("Firebase send error:", error);
-
-    statusText.innerText =
-      "LỖI GỬI LỆNH FIREBASE: " + error.message;
-  }
-}
-
 // ================= FACE STATE =================
 
 function setFaceState(state) {
@@ -422,13 +27,8 @@ function moveEyes() {
   if (!running || detected) return;
 
   const directions = [
-    [-9, 0],
-    [9, 0],
-    [0, -7],
-    [0, 7],
-    [0, 0],
-    [-6, 4],
-    [6, -4]
+    [-9, 0], [9, 0], [0, -7], [0, 7],
+    [0, 0], [-6, 4], [6, -4]
   ];
 
   const d = directions[
@@ -496,6 +96,11 @@ async function startAI() {
     detectCount = 0;
     lostCount = 0;
     sleepCount = 0;
+
+    if (conversationTimer) {
+      clearTimeout(conversationTimer);
+      conversationTimer = null;
+    }
 
     robot.classList.remove(
       "detected", "talking", "blink", "awake"
@@ -602,7 +207,6 @@ async function predictLoop() {
 function onDetected() {
   detected = true;
 
-  // Gui lenh Firebase mot lan khi nhan dien thanh cong
   sendToFirebase();
 
   setFaceState("detected");
@@ -615,24 +219,29 @@ function onDetected() {
     p.style.setProperty("--gy", "0px");
   });
 
+  // Giữ biểu cảm sau khi nhận diện thành công ít nhất 5 giây
+  if (conversationTimer) {
+    clearTimeout(conversationTimer);
+  }
+
+  conversationTimer = setTimeout(() => {
+    if (detected) {
+      detected = false;
+      putDodoToSleep();
+    }
+  }, 5000);
+
   if (voiceEnabled) {
     speak("Do you need a key?");
-  } else {
-    conversationTimer = setTimeout(
-      putDodoToSleep,
-      2500
-    );
   }
 }
 
 // ================= LOST =================
 
 function onLost() {
-  detected = false;
-
-  confidenceText.classList.remove("detected");
-
-  putDodoToSleep();
+  // Không cho robot ngủ ngay khi mất mặt nạ.
+  // Bộ hẹn giờ 5 giây sẽ quyết định lúc trở về trạng thái ngủ.
+  lostCount = 0;
 }
 
 // ================= VOICE =================
@@ -662,15 +271,17 @@ function speak(text) {
   }
 
   utterance.onstart = () => {
-    robot.classList.add("talking");
+    if (detected) {
+      robot.classList.add("talking");
+    }
   };
 
   utterance.onend = () => {
-    if (detected) putDodoToSleep();
+    robot.classList.remove("talking");
   };
 
   utterance.onerror = () => {
-    if (detected) putDodoToSleep();
+    robot.classList.remove("talking");
   };
 
   window.speechSynthesis.speak(utterance);
@@ -730,7 +341,3 @@ function stopAI() {
 setInterval(moveEyes, 1100);
 
 // ================= INITIALIZE =================
-
-</script>
-</body>
-</html>
